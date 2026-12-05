@@ -18,6 +18,8 @@
 
   <properties>
     <java.version>21</java.version>
+    <!-- Tests always use their own database, never the development one. Override with -Dtest.db.url=... -->
+    <test.db.url>jdbc:postgresql://localhost:5432/cogniforge_test</test.db.url>
   </properties>
 
   <dependencies>
@@ -45,6 +47,15 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <spring.datasource.url>${test.db.url}</spring.datasource.url>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
