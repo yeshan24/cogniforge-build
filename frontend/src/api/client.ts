@@ -25,6 +25,7 @@ export interface Framework {
 }
 
 export interface Requirement {
+  id: number;
   clauseRef: string;
   title: string;
 }

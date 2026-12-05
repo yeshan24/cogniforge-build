@@ -15,6 +15,8 @@ interface DataTableProps<T> {
   error?: string | null;
   emptyText?: string;
   onRowClick?: (row: T) => void;
+  /** Highlights a row, e.g. the one shown in a side panel. */
+  isRowSelected?: (row: T) => boolean;
 }
 
 export default function DataTable<T>({
@@ -25,6 +27,7 @@ export default function DataTable<T>({
   error = null,
   emptyText = 'Nothing to show yet.',
   onRowClick,
+  isRowSelected,
 }: DataTableProps<T>) {
   let message: ReactNode = null;
   if (loading) message = 'Loading...';
@@ -54,7 +57,12 @@ export default function DataTable<T>({
             rows.map((row) => (
               <tr
                 key={rowKey(row)}
-                className={onRowClick ? 'ui-table-row-click' : undefined}
+                className={
+                  [onRowClick && 'ui-table-row-click', isRowSelected?.(row) && 'ui-table-row-selected']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
+                aria-selected={isRowSelected ? isRowSelected(row) : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {columns.map((col) => (
