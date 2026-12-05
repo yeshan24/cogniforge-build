@@ -10,6 +10,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -121,5 +123,69 @@ class AssessmentApiTest {
                 .andExpect(status().isOk());
 
         assertThat(openGapsFor(itemId)).isEqualTo(0);
+    }
+
+    @Test
+    void anonymousCannotListAssessments() throws Exception {
+        mvc.perform(get("/api/assessments")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "EXECUTIVE_REVIEWER")
+    void unknownAssessmentIsNotFound() throws Exception {
+        mvc.perform(get("/api/assessments/999999999")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "tester@example.com", roles = "INTERNAL_ASSESSOR")
+    void listSummaryAndGapRegisterReflectRecordedResults() throws Exception {
+        jdbc.update("insert into users (email, full_name, role_id, status) " +
+                "select 'tester@example.com', 'Tester', id, 'ACTIVE' from roles where name = 'INTERNAL_ASSESSOR' " +
+                "on conflict (email) do nothing");
+
+        long assessmentId = createAssessment();
+        try {
+            long itemId = firstItem(assessmentId);
+            mvc.perform(put("/api/assessments/" + assessmentId + "/checklist/" + itemId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"result\":\"FAIL\"}"))
+                    .andExpect(status().isOk());
+
+            String checklist = mvc.perform(get("/api/assessments/" + assessmentId + "/checklist"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat((String) JsonPath.read(checklist, "$[0].title")).isNotBlank();
+            assertThat((Integer) JsonPath.read(checklist, "$[0].evidenceCount")).isGreaterThanOrEqualTo(0);
+
+            String list = mvc.perform(get("/api/assessments"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Integer> failed = JsonPath.read(list, "$[?(@.id == " + assessmentId + ")].failedItems");
+            assertThat(failed).containsExactly(1);
+
+            String one = mvc.perform(get("/api/assessments/" + assessmentId))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat((String) JsonPath.read(one, "$.frameworkCode")).isEqualTo("ISO27001");
+            assertThat((Integer) JsonPath.read(one, "$.assessedItems")).isEqualTo(1);
+            assertThat((Integer) JsonPath.read(one, "$.totalItems")).isGreaterThan(1);
+            assertThat((String) JsonPath.read(one, "$.createdByName")).isEqualTo("Tester");
+
+            String gaps = mvc.perform(get("/api/assessments/gaps"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<String> refs = JsonPath.read(gaps, "$[?(@.assessmentId == " + assessmentId + ")].clauseRef");
+            assertThat(refs).containsExactly("A.5.1");
+            List<String> statuses = JsonPath.read(gaps, "$[?(@.assessmentId == " + assessmentId + ")].status");
+            assertThat(statuses).containsExactly("OPEN");
+        } finally {
+            removeAssessment(assessmentId);
+        }
+    }
+
+    // Removes an assessment this test created, with its checklist items (cascade) and gaps.
+    private void removeAssessment(long assessmentId) {
+        jdbc.update("delete from compliance_gaps where checklist_item_id in " +
+                "(select id from checklist_items where assessment_id = ?)", assessmentId);
+        jdbc.update("delete from assessments where id = ?", assessmentId);
     }
 }

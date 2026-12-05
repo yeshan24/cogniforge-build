@@ -8,7 +8,7 @@ import java.util.List;
 @Service
 public class FrameworkService {
 
-    public record FrameworkSummary(String code, String name, String version, long clauseCount) {}
+    public record FrameworkSummary(long id, String code, String name, String version, long clauseCount) {}
     public record RequirementView(long id, String clauseRef, String title) {}
 
     private final JdbcTemplate jdbc;
@@ -19,13 +19,14 @@ public class FrameworkService {
 
     public List<FrameworkSummary> listFrameworks() {
         return jdbc.query("""
-                select f.code, f.name, f.version, count(r.id) as clause_count
+                select f.id, f.code, f.name, f.version, count(r.id) as clause_count
                 from frameworks f
                 left join requirements r on r.framework_id = f.id
                 group by f.id, f.code, f.name, f.version
                 order by f.code
                 """,
                 (rs, n) -> new FrameworkSummary(
+                        rs.getLong("id"),
                         rs.getString("code"),
                         rs.getString("name"),
                         rs.getString("version"),

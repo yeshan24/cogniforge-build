@@ -1,6 +1,8 @@
 package com.cogniforge.compliance;
 
+import com.cogniforge.compliance.AssessmentService.AssessmentSummary;
 import com.cogniforge.compliance.AssessmentService.ChecklistItemView;
+import com.cogniforge.compliance.AssessmentService.GapRegisterRow;
 import com.cogniforge.compliance.AssessmentService.GapView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -44,6 +46,16 @@ public class AssessmentController {
         return Map.of("id", id);
     }
 
+    @GetMapping
+    public List<AssessmentSummary> list() {
+        return service.list();
+    }
+
+    @GetMapping("/{id}")
+    public AssessmentSummary get(@PathVariable long id) {
+        return service.get(id);
+    }
+
     @GetMapping("/{id}/checklist")
     public List<ChecklistItemView> checklist(@PathVariable long id) {
         return service.checklist(id);
@@ -55,6 +67,11 @@ public class AssessmentController {
                        @PathVariable long itemId,
                        @Valid @RequestBody RecordResultRequest request) {
         service.record(assessmentId, itemId, request.result(), currentUser.id());
+    }
+
+    @GetMapping("/gaps")
+    public List<GapRegisterRow> gaps() {
+        return service.gapRegister();
     }
 
     @GetMapping("/gaps/open")

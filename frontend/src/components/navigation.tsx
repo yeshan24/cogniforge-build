@@ -67,6 +67,7 @@ export const NAV_SECTIONS: NavSection[] = [
 // Pages that are reached from a nav item but are not in the sidebar themselves.
 const EXTRA_CRUMBS: Record<string, string[]> = {
   '/frameworks': ['Compliance', 'Frameworks'],
+  '/compliance/gaps': ['Compliance', 'Gaps'],
   '/controls/new': ['Control Library', 'New control'],
   '/controls/mapping': ['Control Library', 'Mapping matrix'],
   '/policies/new': ['Policies & Docs', 'Upload'],
@@ -75,6 +76,8 @@ const EXTRA_CRUMBS: Record<string, string[]> = {
 
 // Sub-pages with an id in the path.
 const PATTERN_CRUMBS: [RegExp, string[]][] = [
+  [/^\/compliance\/assessments\/\d+$/, ['Compliance', 'Assessment']],
+  [/^\/compliance\/requirements\/\d+$/, ['Compliance', 'Requirement']],
   [/^\/controls\/\d+\/edit$/, ['Control Library', 'Edit control']],
   [/^\/controls\/\d+$/, ['Control Library', 'Control details']],
   [/^\/policies\/\d+\/versions\/new$/, ['Policies & Docs', 'New version']],
