@@ -1,0 +1,64 @@
+/* All colours live here. Other CSS uses only these variables. */
+:root {
+  /* Brand */
+  --color-primary: #2b50e6;
+  --color-primary-hover: #2142c4;
+  --color-primary-soft: #e8eefc;
+  --color-primary-softer: #e8eeff;
+  --color-primary-ring: rgba(43, 80, 230, 0.15);
+  --color-primary-ring-soft: rgba(43, 80, 230, 0.12);
+
+  /* Surfaces and text */
+  --color-white: #fff;
+  --color-page: #f5f7fb;
+  --color-surface-muted: #f8fafc;
+  --color-surface-subtle: #eef1f6;
+  --color-surface-dashed: #f0f3f9;
+  --color-border: #e4e8ef;
+  --color-border-strong: #d8dee9;
+  --color-text: #0f172a;
+  --color-text-muted: #5b6678;
+  --color-text-faint: #94a3b8;
+  --color-overlay: rgba(10, 20, 48, 0.5);
+
+  /* Navy sidebar and login brand panel */
+  --color-navy-900: #0a1430;
+  --color-navy-800: #14224f;
+  --color-navy-700: #1b2e73;
+  --color-navy-600: #223a86;
+  --color-navy-500: #35509f;
+  --color-navy-gradient-end: #1b3a9e;
+  --color-navy-text: #b6c2e2;
+  --color-navy-text-muted: #8fa0c7;
+  --color-navy-text-soft: #a9b7de;
+  --color-navy-arrow: #7f91c6;
+  --color-navy-section: #5c6b94;
+  --color-avatar: #c7d2fe;
+
+  /* Status */
+  --color-success: #067647;
+  --color-success-bg: #e7f6ee;
+  --color-success-strong: #12a150;
+  --color-warning: #b26b00;
+  --color-warning-bg: #fef4e0;
+  --color-warning-strong: #d4900a;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-danger-strong: #e5484d;
+  --color-info: #0b6bcb;
+  --color-info-bg: #e3f1fd;
+  --color-info-strong: #1c8ce3;
+
+  /* Legacy names used by older pages (login, activate) */
+  --bg: var(--color-page);
+  --surface: var(--color-white);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --primary: var(--color-primary);
+  --primary-dark: var(--color-primary-hover);
+  --border: var(--color-border-strong);
+  --danger: var(--color-danger);
+  --danger-bg: var(--color-danger-bg);
+  --success: var(--color-success);
+  --success-bg: var(--color-success-bg);
+}

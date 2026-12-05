@@ -48,3 +48,77 @@ export function UsersIcon({ size }: { size?: number }) {
     </Icon>
   );
 }
+
+export function LayersIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M12 3l9 5-9 5-9-5 9-5z" />
+      <path d="M3 13l9 5 9-5" />
+    </Icon>
+  );
+}
+
+export function FileIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" />
+      <path d="M14 3v5h5" />
+      <path d="M9 13h6M9 17h6" />
+    </Icon>
+  );
+}
+
+export function FolderCheckIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" />
+      <path d="M9 13l2 2 4-4" />
+    </Icon>
+  );
+}
+
+export function ListCheckIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M3 6l1.5 1.5L7 5" />
+      <path d="M3 12l1.5 1.5L7 11" />
+      <path d="M3 18l1.5 1.5L7 17" />
+      <path d="M11 6h10M11 12h10M11 18h10" />
+    </Icon>
+  );
+}
+
+export function ChartIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M3 3v18h18" />
+      <path d="M8 17v-5M12 17V8M16 17v-8M20 17v-3" />
+    </Icon>
+  );
+}
+
+export function SearchIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </Icon>
+  );
+}
+
+export function BellIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </Icon>
+  );
+}
+
+export function CloseIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M18 6L6 18M6 6l12 12" />
+    </Icon>
+  );
+}

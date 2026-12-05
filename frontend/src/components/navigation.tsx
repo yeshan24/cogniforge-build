@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react';
+import type { Role } from '../api/client';
+import {
+  ChartIcon,
+  DashIcon,
+  FileIcon,
+  FolderCheckIcon,
+  LayersIcon,
+  ListCheckIcon,
+  ShieldIcon,
+  UsersIcon,
+} from './Icons';
+
+export interface NavItem {
+  label: string;
+  path: string;
+  icon: ReactNode;
+  /** Breadcrumb trail after "CogniForge". */
+  crumbs: string[];
+  /** Leave out to allow every signed-in role. */
+  allowedRoles?: Role[];
+  /** Other paths that should highlight this item (sub-pages). */
+  matches?: string[];
+}
+
+export interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+// The sidebar, the breadcrumbs and the route guards all read this one list.
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    title: 'OVERVIEW',
+    items: [
+      { label: 'Dashboard', path: '/dashboard', icon: <DashIcon />, crumbs: ['Security Readiness Dashboard'] },
+    ],
+  },
+  {
+    title: 'COMPLIANCE',
+    items: [
+      { label: 'Compliance', path: '/compliance', icon: <ShieldIcon />, crumbs: ['Compliance'], matches: ['/frameworks'] },
+      { label: 'Control Library', path: '/controls', icon: <LayersIcon />, crumbs: ['Control Library'] },
+      { label: 'Policies & Docs', path: '/policies', icon: <FileIcon />, crumbs: ['Policies & Docs'] },
+      { label: 'Evidence', path: '/evidence', icon: <FolderCheckIcon />, crumbs: ['Evidence'] },
+      { label: 'Actions', path: '/actions', icon: <ListCheckIcon />, crumbs: ['Actions'] },
+    ],
+  },
+  {
+    title: 'INSIGHTS',
+    items: [{ label: 'Reports', path: '/reports', icon: <ChartIcon />, crumbs: ['Reports'] }],
+  },
+  {
+    title: 'ADMIN',
+    items: [
+      {
+        label: 'Users & Access',
+        path: '/users',
+        icon: <UsersIcon />,
+        crumbs: ['Users & Access'],
+        allowedRoles: ['IT_ADMINISTRATOR'],
+      },
+    ],
+  },
+];
+
+// Pages that are reached from a nav item but are not in the sidebar themselves.
+const EXTRA_CRUMBS: Record<string, string[]> = {
+  '/frameworks': ['Compliance', 'Frameworks'],
+};
+
+export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
+
+export function canSee(item: NavItem, role: Role | null): boolean {
+  return !item.allowedRoles || (role !== null && item.allowedRoles.includes(role));
+}
+
+export function crumbsFor(pathname: string): string[] {
+  return EXTRA_CRUMBS[pathname] ?? NAV_ITEMS.find((item) => item.path === pathname)?.crumbs ?? [];
+}
+
+export function isActive(item: NavItem, pathname: string): boolean {
+  return [item.path, ...(item.matches ?? [])].some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+}
