@@ -1,5 +1,6 @@
 package com.cogniforge.policy;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.compliance.CurrentUser;
 import com.cogniforge.policy.PolicyService.Counts;
 import com.cogniforge.policy.PolicyService.PolicyDetail;
@@ -65,8 +66,9 @@ public class PolicyController {
     }
 
     @GetMapping
-    public List<PolicySummary> list() {
-        return service.list();
+    public List<PolicySummary> list(@RequestParam(required = false) Integer limit,
+                                    @RequestParam(required = false) Integer offset) {
+        return service.list(Paging.of(limit, offset));
     }
 
     @GetMapping("/summary")

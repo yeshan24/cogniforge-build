@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError } from '../../api/client';
 import { formatDate } from '../../api/actions';
 import { initialsOf } from '../../api/controls';
 import {
@@ -24,38 +23,18 @@ import { FileIcon, SearchIcon, UploadIcon } from '../../components/Icons';
 import PageHeader from '../../components/PageHeader';
 import StatusBadge from '../../components/StatusBadge';
 import EvidenceDropZone from './EvidenceDropZone';
-
-interface Loaded {
-  rows: EvidenceSummary[];
-  error: string | null;
-}
+import LoadMore from '../../components/LoadMore';
+import { usePagedList } from '../../components/usePagedList';
 
 export default function EvidencePage() {
   const { role } = useAuth();
   const navigate = useNavigate();
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const list = usePagedList((page) => evidenceApi.list(page), 'Could not load evidence.');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<EvidenceFilter>('ALL');
   const canWrite = canWriteEvidence(role);
 
-  useEffect(() => {
-    let cancelled = false;
-    evidenceApi
-      .list()
-      .then((rows) => {
-        if (!cancelled) setLoaded({ rows, error: null });
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoaded({ rows: [], error: err instanceof ApiError ? err.message : 'Could not load evidence.' });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const rows = useMemo(() => loaded?.rows ?? [], [loaded]);
+  const rows = list.rows;
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter(
@@ -144,7 +123,7 @@ export default function EvidencePage() {
               className={filter === value ? 'evd-tab active' : 'evd-tab'}
               onClick={() => setFilter(value)}
             >
-              {label} {loaded ? rows.filter((e) => matchesFilter(e.status, value)).length : ''}
+              {label} {list.loading ? '' : `${rows.filter((e) => matchesFilter(e.status, value)).length}${list.hasMore ? '+' : ''}`}
             </button>
           ))}
         </div>
@@ -164,11 +143,13 @@ export default function EvidencePage() {
         columns={columns}
         rows={visible}
         rowKey={(e) => String(e.id)}
-        loading={!loaded}
-        error={loaded?.error}
+        loading={list.loading}
+        error={list.error}
         emptyText={rows.length === 0 ? 'No evidence yet.' : 'No evidence matches these filters.'}
         onRowClick={(e) => navigate(`/evidence/${e.id}`)}
+        label="Evidence"
       />
+      <LoadMore count={rows.length} hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
     </>
   );
 }

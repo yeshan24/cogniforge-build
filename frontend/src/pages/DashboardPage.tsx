@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError, api, saveBlob } from '../api/client';
+import { ApiError, api } from '../api/client';
 import type { Framework } from '../api/client';
 import { actionsApi, gapCode } from '../api/actions';
 import type { Action } from '../api/actions';
@@ -11,12 +11,14 @@ import { controlsApi, initialsOf, linkStatus } from '../api/controls';
 import type { Control } from '../api/controls';
 import { evidenceApi } from '../api/evidence';
 import type { EvidenceSummary } from '../api/evidence';
+import type { Report } from '../api/exporting';
 import { daysUntil, policiesApi } from '../api/policies';
 import type { PolicySummary } from '../api/policies';
 import { useAuth } from '../auth/AuthContext';
 import { canWriteActions } from '../auth/roles';
 import Button from '../components/Button';
-import { ClockIcon, DownloadIcon, FileIcon, LayersIcon, PlusIcon, ShieldIcon, WarningIcon } from '../components/Icons';
+import ExportButtons from '../components/ExportButtons';
+import { ClockIcon, FileIcon, LayersIcon, PlusIcon, ShieldIcon, WarningIcon } from '../components/Icons';
 import PageHeader from '../components/PageHeader';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
@@ -198,20 +200,23 @@ export default function DashboardPage() {
     shared?.policies.error,
   ].filter((e): e is string => Boolean(e));
 
-  function exportReport() {
-    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const lines: (string | number)[][] = [
-      ['Metric', 'Value'],
+  function readinessReport(): Report {
+    const lines: [string, string | number][] = [
       ['Framework', label],
       ['Readiness (%)', score ?? ''],
       ['Requirements with controls', `${covered} / ${requirements?.length ?? 0}`],
       ['Controls effective', `${countControls('EFFECTIVE')} / ${controls?.length ?? 0}`],
       ['Open compliance gaps', openGaps?.length ?? ''],
       ['Overdue actions', overdue],
-      ...domains.map((d) => [`${DOMAIN_NAMES[d.key] ?? d.key} controls (${d.key}) (%)`, d.percent]),
+      ...domains.map((d): [string, number] => [`${DOMAIN_NAMES[d.key] ?? d.key} controls (${d.key}) (%)`, d.percent]),
     ];
-    const csv = lines.map((l) => l.map(cell).join(',')).join('\r\n');
-    saveBlob(new Blob([csv], { type: 'text/csv' }), `readiness-${code ?? 'report'}.csv`);
+    return {
+      title: 'Security readiness report',
+      fileName: `readiness-${code ?? 'report'}`,
+      subtitle: label,
+      head: ['Metric', 'Value'],
+      body: lines,
+    };
   }
 
   const loading = (value: unknown, node: ReactNode) => (value === null || value === undefined ? '–' : node);
@@ -223,9 +228,7 @@ export default function DashboardPage() {
         subtitle={`Live view of ${label} audit readiness${loadedAt ? ` · updated ${loadedAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`}
         actions={
           <>
-            <Button variant="outline" icon={<DownloadIcon size={16} />} onClick={exportReport} disabled={!current}>
-              Export report
-            </Button>
+            <ExportButtons label="Export report" report={readinessReport} disabled={!current} />
             {canWriteActions(role) && (
               <Button icon={<PlusIcon size={16} />} onClick={() => navigate('/actions/new')}>
                 New action

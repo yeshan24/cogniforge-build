@@ -1,5 +1,6 @@
 package com.cogniforge.controls;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.controls.ControlDtos.ControlView;
 import com.cogniforge.controls.ControlDtos.CreateControlRequest;
 import com.cogniforge.controls.ControlDtos.MappingCell;
@@ -27,8 +28,9 @@ public class ControlController {
     }
 
     @GetMapping
-    public List<ControlView> list() {
-        return service.list();
+    public List<ControlView> list(@RequestParam(required = false) Integer limit,
+                                  @RequestParam(required = false) Integer offset) {
+        return service.list(Paging.of(limit, offset));
     }
 
     @GetMapping("/next-code")

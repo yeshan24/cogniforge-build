@@ -1,5 +1,6 @@
 package com.cogniforge.actions;
 
+import com.cogniforge.common.Paging;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -107,12 +108,12 @@ public class ActionService {
     }
 
     // All actions, or only those assigned to one user when assigneeId is given.
-    public List<ActionDetail> list(Long assigneeId) {
+    public List<ActionDetail> list(Long assigneeId, Paging page) {
         if (assigneeId == null) {
-            return jdbc.query(DETAIL_SELECT + " order by a.due_date, a.id", DETAIL_ROW);
+            return jdbc.query(DETAIL_SELECT + " order by a.due_date, a.id" + Paging.SQL, DETAIL_ROW, page.args());
         }
-        return jdbc.query(DETAIL_SELECT + " where a.assignee_id = ? order by a.due_date, a.id",
-                DETAIL_ROW, assigneeId);
+        return jdbc.query(DETAIL_SELECT + " where a.assignee_id = ? order by a.due_date, a.id" + Paging.SQL,
+                DETAIL_ROW, page.args(assigneeId));
     }
 
     public ActionDetail get(long id) {

@@ -1,4 +1,5 @@
-import { api, apiBlob } from './client';
+import { api, withPage, apiBlob } from './client';
+import type { Page } from './client';
 import type { StatusTone } from '../components/StatusBadge';
 
 // Display statuses. EXPIRING and EXPIRED are worked out on the server from the valid-until date.
@@ -64,7 +65,7 @@ function fileForm(file: File): FormData {
 }
 
 export const evidenceApi = {
-  list: () => api.get<EvidenceSummary[]>('/api/evidence'),
+  list: (page?: Page) => api.get<EvidenceSummary[]>(withPage('/api/evidence', page)),
   get: (id: number) => api.get<EvidenceDetail>(`/api/evidence/${id}`),
   submit: (input: NewEvidenceInput) => api.post<{ id: number }>('/api/evidence', input),
   uploadFile: (id: number, file: File) => api.post<void>(`/api/evidence/${id}/file`, fileForm(file)),

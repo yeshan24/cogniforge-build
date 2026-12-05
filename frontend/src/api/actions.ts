@@ -1,4 +1,5 @@
-import { api } from './client';
+import { api, withPage } from './client';
+import type { Page } from './client';
 import type { StatusTone } from '../components/StatusBadge';
 
 export type ActionStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE';
@@ -36,7 +37,7 @@ export interface OpenGap {
 }
 
 export const actionsApi = {
-  list: (mine = false) => api.get<Action[]>(mine ? '/api/actions?mine=true' : '/api/actions'),
+  list: (mine = false, page?: Page) => api.get<Action[]>(withPage(mine ? '/api/actions?mine=true' : '/api/actions', page)),
   get: (id: number) => api.get<Action>(`/api/actions/${id}`),
   create: (input: ActionInput) => api.post<{ id: number }>('/api/actions', input),
   setStatus: (id: number, status: ActionStatus) => api.put<void>(`/api/actions/${id}/status`, { status }),

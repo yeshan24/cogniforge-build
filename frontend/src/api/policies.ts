@@ -1,4 +1,6 @@
-import { api } from './client';
+import { api, withPage } from './client';
+import type { Page } from './client';
+import type { Report } from './exporting';
 import type { StatusTone } from '../components/StatusBadge';
 
 // Display statuses. EXPIRING and EXPIRED are worked out on the server from the expiry date.
@@ -90,7 +92,7 @@ export interface NewVersionInput {
 export type ReviewDecision = 'APPROVE' | 'REQUEST_CHANGES';
 
 export const policiesApi = {
-  list: () => api.get<PolicySummary[]>('/api/policies'),
+  list: (page?: Page) => api.get<PolicySummary[]>(withPage('/api/policies', page)),
   summary: () => api.get<PolicyCounts>('/api/policies/summary'),
   get: (id: number) => api.get<PolicyDetail>(`/api/policies/${id}`),
   queue: (view: QueueView) => api.get<QueueItem[]>(`/api/policies/approvals?view=${view}`),
@@ -149,11 +151,12 @@ export function daysUntil(date: string): number {
 }
 
 // The register as CSV, built in the browser from the list already loaded.
-export function registerCsv(rows: PolicySummary[]): string {
-  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const lines = [['Document', 'Category', 'Version', 'Status', 'Owner', 'Expiry']];
-  for (const p of rows) {
-    lines.push([p.title, p.category, versionLabel(p.version), POLICY_STATUS_LABELS[p.status], p.ownerName, p.expiry ?? '']);
-  }
-  return lines.map((l) => l.map(cell).join(',')).join('\r\n');
+export function registerReport(rows: PolicySummary[], filter: string): Report {
+  return {
+    title: 'Policy register',
+    fileName: 'policy-register',
+    subtitle: `${rows.length} document${rows.length === 1 ? '' : 's'} · ${filter}`,
+    head: ['Document', 'Category', 'Version', 'Status', 'Owner', 'Expiry'],
+    body: rows.map((p) => [p.title, p.category, versionLabel(p.version), POLICY_STATUS_LABELS[p.status], p.ownerName, p.expiry ?? '']),
+  };
 }

@@ -13,7 +13,7 @@ public final class AuthDtos {
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @Size(max = 128) String password) {}
 
-    public record LoginResponse(String accessToken, String tokenType, String role) {}
+    public record LoginResponse(String accessToken, String tokenType, String role, String fullName) {}
 
     public record CreateUserRequest(
             @NotBlank @Email @Size(max = 255) String email,

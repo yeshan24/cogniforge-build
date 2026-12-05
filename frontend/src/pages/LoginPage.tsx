@@ -1,53 +1,10 @@
-
 import { useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-
-function Icon({ children, size }: { children: ReactNode; size: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  );
-}
-
-function ShieldIcon({ size }: { size: number }) {
-  return (
-    <Icon size={size}>
-      <path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3z" />
-      <path d="M9 12l2 2 4-4" />
-    </Icon>
-  );
-}
-
-function MailIcon({ size }: { size: number }) {
-  return (
-    <Icon size={size}>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 7l9 6 9-6" />
-    </Icon>
-  );
-}
-
-function LockIcon({ size }: { size: number }) {
-  return (
-    <Icon size={size}>
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </Icon>
-  );
-}
+import { LockIcon, MailIcon, ShieldIcon } from '../components/Icons';
+import { usePageTitle } from '../components/usePageTitle';
 
 const CHAIN = ['Requirement', 'Control', 'Evidence', 'Action'];
 
@@ -59,6 +16,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  usePageTitle('Sign in');
 
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
@@ -71,9 +29,15 @@ export default function LoginPage() {
     try {
       await login(email.trim(), password);
       navigate('/dashboard', { replace: true });
-    } catch {
-      // One generic message for every failure, on purpose.
-      setError('Sign in failed. Check your email and password and try again.');
+    } catch (err) {
+      // One generic message for every credential failure, on purpose.
+      if (err instanceof ApiError && err.status === 429) {
+        setError('Too many sign-in attempts. Wait a few minutes and try again.');
+      } else if (err instanceof ApiError && err.status === 0) {
+        setError(err.message);
+      } else {
+        setError('Sign in failed. Check your email and password and try again.');
+      }
     } finally {
       setBusy(false);
     }
@@ -156,6 +120,8 @@ export default function LoginPage() {
               <button
                 type="button"
                 className="login-show"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
                 onClick={() => setShowPassword((value) => !value)}
               >
                 {showPassword ? 'Hide' : 'Show'}

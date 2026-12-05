@@ -1,5 +1,5 @@
-import { api } from './client';
-import type { Framework } from './client';
+import { api, withPage } from './client';
+import type { Framework, Page, Requirement } from './client';
 import type { StatusTone } from '../components/StatusBadge';
 
 export type RequirementStatus = 'COVERED' | 'PARTIAL' | 'GAP' | 'NOT_ASSESSED';
@@ -84,6 +84,8 @@ export interface RequirementDetail {
 
 export const complianceApi = {
   frameworks: () => api.get<Framework[]>('/api/frameworks'),
+  frameworkRequirements: (code: string) =>
+    api.get<Requirement[]>(`/api/frameworks/${encodeURIComponent(code)}/requirements`),
   requirements: (framework: string) =>
     api.get<RequirementStatusRow[]>(`/api/requirements?framework=${encodeURIComponent(framework)}`),
   requirement: (id: number) => api.get<RequirementDetail>(`/api/requirements/${id}`),
@@ -94,7 +96,7 @@ export const complianceApi = {
   checklist: (id: number) => api.get<ChecklistItem[]>(`/api/assessments/${id}/checklist`),
   record: (assessmentId: number, itemId: number, result: 'PASS' | 'FAIL') =>
     api.put<void>(`/api/assessments/${assessmentId}/checklist/${itemId}`, { result }),
-  gaps: () => api.get<GapRow[]>('/api/assessments/gaps'),
+  gaps: (page?: Page) => api.get<GapRow[]>(withPage('/api/assessments/gaps', page)),
 };
 
 // ---- Display helpers shared by the Compliance pages ----

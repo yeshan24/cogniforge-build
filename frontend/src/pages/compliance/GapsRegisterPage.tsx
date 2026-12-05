@@ -1,45 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError } from '../../api/client';
 import { actionCode, gapCode } from '../../api/actions';
 import { complianceApi } from '../../api/compliance';
 import type { GapRow } from '../../api/compliance';
+import type { Report } from '../../api/exporting';
 import { useAuth } from '../../auth/AuthContext';
 import { canWriteActions } from '../../auth/roles';
 import Button from '../../components/Button';
 import DataTable from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
-import { DownloadIcon, PlusIcon } from '../../components/Icons';
+import ExportButtons from '../../components/ExportButtons';
+import { PlusIcon } from '../../components/Icons';
 import PageHeader from '../../components/PageHeader';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
+import LoadMore from '../../components/LoadMore';
+import { usePagedList } from '../../components/usePagedList';
 
 type Filter = 'OPEN' | 'RESOLVED' | 'ALL';
 
-interface Loaded {
-  gaps: GapRow[];
-  error: string | null;
-}
+const FILTER_LABELS: Record<Filter, string> = { OPEN: 'Open gaps', RESOLVED: 'Resolved gaps', ALL: 'All gaps' };
 
-function csvCell(value: string | number | null): string {
-  const text = value === null ? '' : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function exportCsv(rows: GapRow[]) {
-  const header = ['Gap', 'Description', 'Requirement', 'Source', 'Action', 'Status'];
-  const lines = rows.map((g) =>
-    [gapCode(g.id), g.description, g.clauseRef, g.assessmentTitle, g.actionId ? actionCode(g.actionId) : '', g.status]
-      .map(csvCell)
-      .join(','),
-  );
-  const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'compliance-gaps.csv';
-  link.click();
-  URL.revokeObjectURL(url);
+function gapsReport(rows: GapRow[], filter: Filter): Report {
+  return {
+    title: 'Compliance gaps register',
+    fileName: 'compliance-gaps',
+    subtitle: `${rows.length} gap${rows.length === 1 ? '' : 's'} · ${FILTER_LABELS[filter]}`,
+    head: ['Gap', 'Description', 'Requirement', 'Source', 'Action', 'Status'],
+    body: rows.map((g) => [gapCode(g.id), g.description, g.clauseRef, g.assessmentTitle, g.actionId ? actionCode(g.actionId) : '', g.status]),
+  };
 }
 
 export default function GapsRegisterPage() {
@@ -47,24 +36,9 @@ export default function GapsRegisterPage() {
   const navigate = useNavigate();
   const canAct = canWriteActions(role);
   const [filter, setFilter] = useState<Filter>('OPEN');
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const list = usePagedList((page) => complianceApi.gaps(page), 'Could not load gaps.');
 
-  useEffect(() => {
-    let cancelled = false;
-    complianceApi
-      .gaps()
-      .then((gaps) => {
-        if (!cancelled) setLoaded({ gaps, error: null });
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setLoaded({ gaps: [], error: err instanceof ApiError ? err.message : 'Could not load gaps.' });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const gaps = useMemo(() => loaded?.gaps ?? [], [loaded]);
+  const gaps = list.rows;
   const open = gaps.filter((g) => g.status === 'OPEN');
   const visible = filter === 'ALL' ? gaps : gaps.filter((g) => g.status === filter);
 
@@ -125,9 +99,7 @@ export default function GapsRegisterPage() {
         subtitle="Gaps identified from non-compliant assessment results"
         actions={
           <>
-            <Button variant="outline" icon={<DownloadIcon size={16} />} onClick={() => exportCsv(visible)} disabled={visible.length === 0}>
-              Export
-            </Button>
+            <ExportButtons label="Export" report={() => gapsReport(visible, filter)} disabled={visible.length === 0} />
             {canAct && (
               <Button icon={<PlusIcon size={16} />} onClick={() => navigate('/actions/new')}>
                 Create action
@@ -164,10 +136,12 @@ export default function GapsRegisterPage() {
         columns={columns}
         rows={visible}
         rowKey={(g) => String(g.id)}
-        loading={!loaded}
-        error={loaded?.error}
+        loading={list.loading}
+        error={list.error}
         emptyText={filter === 'OPEN' ? 'No open gaps.' : 'No gaps to show.'}
+        label="Compliance gaps"
       />
+      <LoadMore count={gaps.length} hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
     </>
   );
 }

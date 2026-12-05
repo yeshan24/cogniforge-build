@@ -1,5 +1,5 @@
-import { api } from './client';
-import type { CreateUserResponse, Role } from './client';
+import { api, withPage } from './client';
+import type { CreateUserResponse, Page, Role } from './client';
 import type { StatusTone } from '../components/StatusBadge';
 
 export type UserStatus = 'INVITED' | 'ACTIVE' | 'DISABLED';
@@ -51,12 +51,12 @@ export function isInviteExpired(user: AdminUser): boolean {
 
 /** The link the invitee opens to set a password. Built only to show it once. */
 export function activationLink(token: string): string {
-  return `${window.location.origin}/activate?token=${encodeURIComponent(token)}`;
+  return `${window.location.origin}/activate#token=${encodeURIComponent(token)}`;
 }
 
 // Every call is refused by the server unless the user is an IT_ADMINISTRATOR.
 export const usersApi = {
-  list: () => api.get<AdminUser[]>('/api/admin/users'),
+  list: (page?: Page) => api.get<AdminUser[]>(withPage('/api/admin/users', page)),
   invite: (body: InviteRequest) => api.post<CreateUserResponse>('/api/admin/users', body),
   deactivate: (id: number) => api.post<AdminUser>(`/api/admin/users/${id}/deactivate`),
   activate: (id: number) => api.post<AdminUser>(`/api/admin/users/${id}/activate`),

@@ -1,5 +1,6 @@
 package com.cogniforge.compliance;
 
+import com.cogniforge.common.Paging;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -134,9 +135,9 @@ public class AssessmentService {
     }
 
     // Newest first, with progress counts for the Compliance overview.
-    public List<AssessmentSummary> list() {
-        return jdbc.query(SUMMARY_SQL + SUMMARY_GROUP + "order by a.created_at desc, a.id desc",
-                (rs, n) -> mapSummary(rs));
+    public List<AssessmentSummary> list(Paging page) {
+        return jdbc.query(SUMMARY_SQL + SUMMARY_GROUP + "order by a.created_at desc, a.id desc" + Paging.SQL,
+                (rs, n) -> mapSummary(rs), page.args());
     }
 
     public AssessmentSummary get(long id) {
@@ -149,7 +150,7 @@ public class AssessmentService {
     }
 
     // Every gap (open first) with its requirement, assessment and latest corrective action.
-    public List<GapRegisterRow> gapRegister() {
+    public List<GapRegisterRow> gapRegister(Paging page) {
         return jdbc.query("""
                 select g.id, g.description, g.status, g.created_at,
                        r.id as requirement_id, r.clause_ref, r.title as requirement_title,
@@ -164,13 +165,15 @@ public class AssessmentService {
                     where gap_id = g.id order by created_at desc, id desc limit 1
                 ) ca on true
                 order by case when g.status = 'OPEN' then 0 else 1 end, g.id desc
+                limit ? offset ?
                 """,
                 (rs, n) -> new GapRegisterRow(
                         rs.getLong("id"), rs.getString("description"), rs.getString("status"),
                         rs.getObject("created_at", OffsetDateTime.class),
                         rs.getLong("requirement_id"), rs.getString("clause_ref"), rs.getString("requirement_title"),
                         rs.getLong("assessment_id"), rs.getString("assessment_title"),
-                        (Long) rs.getObject("action_id"), rs.getString("action_status")));
+                        (Long) rs.getObject("action_id"), rs.getString("action_status")),
+                page.args());
     }
 
     private void requireAssessment(long assessmentId) {

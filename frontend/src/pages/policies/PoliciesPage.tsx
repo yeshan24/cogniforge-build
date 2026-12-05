@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError } from '../../api/client';
 import { formatDate } from '../../api/actions';
 import { initialsOf } from '../../api/controls';
 import {
@@ -9,7 +8,7 @@ import {
   POLICY_STATUS_TONES,
   matchesFilter,
   policiesApi,
-  registerCsv,
+  registerReport,
   versionLabel,
 } from '../../api/policies';
 import type { PolicyCounts, PolicyStatus, PolicySummary } from '../../api/policies';
@@ -18,54 +17,39 @@ import { canWritePolicies } from '../../auth/roles';
 import Button from '../../components/Button';
 import DataTable from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
-import { DownloadIcon, ListCheckIcon, SearchIcon, UploadIcon } from '../../components/Icons';
+import ExportButtons from '../../components/ExportButtons';
+import { ListCheckIcon, SearchIcon, UploadIcon } from '../../components/Icons';
 import PageHeader from '../../components/PageHeader';
+import LoadMore from '../../components/LoadMore';
+import { usePagedList } from '../../components/usePagedList';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
-
-interface Loaded {
-  policies: PolicySummary[];
-  counts: PolicyCounts | null;
-  error: string | null;
-}
-
-function downloadCsv(rows: PolicySummary[]) {
-  const url = URL.createObjectURL(new Blob([registerCsv(rows)], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'policy-register.csv';
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 export default function PoliciesPage() {
   const { role } = useAuth();
   const navigate = useNavigate();
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const list = usePagedList((page) => policiesApi.list(page), 'Could not load policies.');
+  // Status counts come from the server, so they cover every document, not only the loaded pages.
+  const [counts, setCounts] = useState<PolicyCounts | null>(null);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<PolicyStatus | 'ALL'>('ALL');
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([policiesApi.list(), policiesApi.summary()])
-      .then(([policies, counts]) => {
-        if (!cancelled) setLoaded({ policies, counts, error: null });
+    policiesApi
+      .summary()
+      .then((c) => {
+        if (!cancelled) setCounts(c);
       })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoaded({
-            policies: [],
-            counts: null,
-            error: err instanceof ApiError ? err.message : 'Could not load policies.',
-          });
-        }
+      .catch(() => {
+        // The list shows the error; the cards keep their placeholder.
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const policies = useMemo(() => loaded?.policies ?? [], [loaded]);
+  const policies = list.rows;
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return policies.filter(
@@ -77,8 +61,7 @@ export default function PoliciesPage() {
 
   const expiring = policies.filter((p) => p.status === 'EXPIRING').length;
   const expired = policies.filter((p) => p.status === 'EXPIRED').length;
-  const counts = loaded?.counts;
-  const stat = (n: number | undefined) => (loaded ? (n ?? '–') : '–');
+  const stat = (n: number | undefined) => n ?? '–';
 
   const columns: Column<PolicySummary>[] = [
     { key: 'title', header: 'Document', render: (p) => <span className="pol-title">{p.title}</span> },
@@ -122,14 +105,11 @@ export default function PoliciesPage() {
             <Button variant="outline" icon={<ListCheckIcon size={16} />} onClick={() => navigate('/policies/approvals')}>
               Approval queue
             </Button>
-            <Button
-              variant="outline"
-              icon={<DownloadIcon size={16} />}
-              onClick={() => downloadCsv(visible)}
+            <ExportButtons
+              label="Export register"
+              report={() => registerReport(visible, status === 'ALL' ? 'All statuses' : POLICY_STATUS_LABELS[status])}
               disabled={visible.length === 0}
-            >
-              Export register
-            </Button>
+            />
             {canWritePolicies(role) && (
               <Button icon={<UploadIcon size={16} />} onClick={() => navigate('/policies/new')}>
                 Upload document
@@ -188,11 +168,13 @@ export default function PoliciesPage() {
         columns={columns}
         rows={visible}
         rowKey={(p) => String(p.id)}
-        loading={!loaded}
-        error={loaded?.error}
+        loading={list.loading}
+        error={list.error}
         emptyText={policies.length === 0 ? 'No documents yet.' : 'No documents match these filters.'}
         onRowClick={(p) => navigate(`/policies/${p.id}`)}
+        label="Policies and documents"
       />
+      <LoadMore count={policies.length} hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
     </>
   );
 }

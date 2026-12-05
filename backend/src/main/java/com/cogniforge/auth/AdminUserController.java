@@ -1,5 +1,6 @@
 package com.cogniforge.auth;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.auth.AuthDtos.AdminUserView;
 import com.cogniforge.auth.AuthDtos.CreateUserRequest;
 import com.cogniforge.auth.AuthDtos.InvitationResponse;
@@ -20,8 +21,9 @@ public class AdminUserController {
     private final AuthService authService;
 
     @GetMapping
-    public List<AdminUserView> list() {
-        return authService.listUsers();
+    public List<AdminUserView> list(@RequestParam(required = false) Integer limit,
+                                    @RequestParam(required = false) Integer offset) {
+        return authService.listUsers(Paging.of(limit, offset));
     }
 
     @PostMapping

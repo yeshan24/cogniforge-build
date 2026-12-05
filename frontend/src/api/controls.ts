@@ -1,5 +1,5 @@
-import { api } from './client';
-import type { Requirement } from './client';
+import { api, withPage } from './client';
+import type { Page, Requirement } from './client';
 import type { StatusTone } from '../components/StatusBadge';
 
 export type ControlCategory = 'ORGANIZATIONAL' | 'PEOPLE' | 'PHYSICAL' | 'TECHNOLOGICAL';
@@ -85,7 +85,7 @@ export interface PolicyOption {
 export const FRAMEWORK = 'ISO27001';
 
 export const controlsApi = {
-  list: () => api.get<Control[]>('/api/controls'),
+  list: (page?: Page) => api.get<Control[]>(withPage('/api/controls', page)),
   get: (id: number) => api.get<Control>(`/api/controls/${id}`),
   nextCode: () => api.get<{ code: string }>('/api/controls/next-code'),
   create: (input: ControlInput & { code: string }) => api.post<Control>('/api/controls', input),
