@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { AuthProvider } from './auth/AuthContext';
-import { ACTION_WRITERS, CONTROL_WRITERS, POLICY_WRITERS } from './auth/roles';
+import { ACTION_WRITERS, CONTROL_WRITERS, EVIDENCE_WRITERS, POLICY_WRITERS } from './auth/roles';
 import RequireAuth from './auth/RequireAuth';
 import Layout from './components/Layout';
 import { NAV_ITEMS } from './components/navigation';
@@ -21,6 +21,9 @@ import ControlDetailPage from './pages/controls/ControlDetailPage';
 import ControlFormPage from './pages/controls/ControlFormPage';
 import ControlLibraryPage from './pages/controls/ControlLibraryPage';
 import MappingMatrixPage from './pages/controls/MappingMatrixPage';
+import EvidenceDetailPage from './pages/evidence/EvidenceDetailPage';
+import EvidenceFormPage from './pages/evidence/EvidenceFormPage';
+import EvidencePage from './pages/evidence/EvidencePage';
 import ApprovalQueuePage from './pages/policies/ApprovalQueuePage';
 import PoliciesPage from './pages/policies/PoliciesPage';
 import PolicyDetailPage from './pages/policies/PolicyDetailPage';
@@ -32,6 +35,7 @@ const PAGES: Record<string, ReactElement> = {
   '/compliance': <CompliancePage />,
   '/controls': <ControlLibraryPage />,
   '/policies': <PoliciesPage />,
+  '/evidence': <EvidencePage />,
   '/actions': <ActionsPage />,
 };
 
@@ -69,6 +73,10 @@ export default function App() {
               <Route element={<RequireAuth allowedRoles={POLICY_WRITERS} />}>
                 <Route path="/policies/new" element={<PolicyFormPage />} />
                 <Route path="/policies/:id/versions/new" element={<PolicyFormPage />} />
+              </Route>
+              <Route path="/evidence/:id" element={<EvidenceDetailPage />} />
+              <Route element={<RequireAuth allowedRoles={EVIDENCE_WRITERS} />}>
+                <Route path="/evidence/new" element={<EvidenceFormPage />} />
               </Route>
               <Route path="/actions/:id" element={<ActionDetailPage />} />
               <Route element={<RequireAuth allowedRoles={ACTION_WRITERS} />}>

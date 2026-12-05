@@ -10,6 +10,10 @@ spring:
   flyway:
     enabled: true
     out-of-order: true
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
 
 app:
   jwt:
@@ -20,3 +24,7 @@ app:
   bootstrap-admin:
     email: ${BOOTSTRAP_ADMIN_EMAIL:}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  evidence:
+    # Uploaded evidence files. Keep this outside the source tree.
+    storage-dir: ${EVIDENCE_STORAGE_DIR:${user.home}/cogniforge/evidence-files}
+    max-file-size: 25MB
