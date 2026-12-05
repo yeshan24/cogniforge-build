@@ -1,34 +1,71 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS } from '../auth/roles';
-import { BellIcon, SearchIcon, ShieldIcon } from './Icons';
+import { CloseIcon, MenuIcon, ShieldIcon } from './Icons';
 import { NAV_SECTIONS, canSee, crumbsFor, isActive } from './navigation';
+import { usePageTitle } from './usePageTitle';
 
-function initials(role: string): string {
-  return role
-    .split('_')
-    .map((word) => word.charAt(0))
+function initials(text: string): string {
+  return text
+    .split(/[\s_]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase())
     .join('')
     .slice(0, 2);
 }
 
 export default function Layout() {
-  const { role, logout } = useAuth();
+  const { role, fullName, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [search, setSearch] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const crumbs = crumbsFor(location.pathname);
+  usePageTitle(crumbs[crumbs.length - 1]);
+
+  // Close the drawer and the account menu when the page changes.
+  const [lastPath, setLastPath] = useState(location.pathname);
+  if (lastPath !== location.pathname) {
+    setLastPath(location.pathname);
+    setNavOpen(false);
+    setMenuOpen(false);
+  }
+
+  // Escape closes whichever is open; a click outside closes the account menu.
+  useEffect(() => {
+    if (!menuOpen && !navOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        setNavOpen(false);
+      }
+    }
+    function onPointer(event: PointerEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [menuOpen, navOpen]);
 
   function handleSignOut() {
     logout();
     navigate('/login', { replace: true });
   }
 
+  const displayName = fullName ?? (role ? ROLE_LABELS[role] : '');
+
   return (
-    <div className="shell">
-      <aside className="shell-sidebar">
+    <div className={navOpen ? 'shell shell-nav-open' : 'shell'}>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+      <aside className="shell-sidebar" id="shell-sidebar" aria-label="Sidebar">
         <div className="shell-logo">
           <span className="shell-logo-mark">
             <ShieldIcon size={19} />
@@ -37,6 +74,14 @@ export default function Layout() {
             <span className="shell-logo-name">CogniForge</span>
             <span className="shell-logo-sub">Assurance Platform</span>
           </span>
+          <button
+            type="button"
+            className="shell-icon-btn shell-nav-close"
+            aria-label="Close menu"
+            onClick={() => setNavOpen(false)}
+          >
+            <CloseIcon size={18} />
+          </button>
         </div>
 
         <nav className="shell-nav" aria-label="Main">
@@ -69,62 +114,66 @@ export default function Layout() {
 
         {role && (
           <div className="shell-user">
-            <span className="shell-avatar">{initials(role)}</span>
+            <span className="shell-avatar" aria-hidden="true">{initials(displayName)}</span>
             <span className="shell-user-text">
-              <span className="shell-user-role">{ROLE_LABELS[role]}</span>
-              <span className="shell-user-sub">Signed in</span>
+              <span className="shell-user-role">{displayName}</span>
+              <span className="shell-user-sub">{ROLE_LABELS[role]}</span>
             </span>
           </div>
         )}
       </aside>
+      {navOpen && <div className="shell-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />}
 
       <div className="shell-main">
         <header className="shell-topbar">
+          <button
+            type="button"
+            className="shell-icon-btn shell-menu-btn"
+            aria-label="Open menu"
+            aria-controls="shell-sidebar"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen(true)}
+          >
+            <MenuIcon size={20} />
+          </button>
           <nav className="shell-crumbs" aria-label="Breadcrumb">
-            <span>CogniForge</span>
+            <span className="shell-crumb-root">CogniForge</span>
             {crumbs.map((crumb, index) => (
-              <span key={crumb} className={index === crumbs.length - 1 ? 'shell-crumb-current' : ''}>
-                <span className="shell-crumb-sep">/</span>
+              <span
+                key={crumb}
+                className={index === crumbs.length - 1 ? 'shell-crumb-current' : 'shell-crumb-parent'}
+                aria-current={index === crumbs.length - 1 ? 'page' : undefined}
+              >
+                <span className="shell-crumb-sep" aria-hidden="true">/</span>
                 {crumb}
               </span>
             ))}
           </nav>
           <span className="shell-grow" />
 
-          <label className="shell-search">
-            <SearchIcon size={16} />
-            <input
-              type="search"
-              placeholder="Search controls, evidence, policies..."
-              aria-label="Search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-
           <span className="shell-framework-badge">
             <span className="shell-dot" />
             ISO/IEC 27001:2022
           </span>
 
-          <button type="button" className="shell-icon-btn" aria-label="Notifications">
-            <BellIcon size={18} />
-          </button>
-
           {role && (
-            <div className="shell-menu">
+            <div className="shell-menu" ref={menuRef}>
               <button
                 type="button"
                 className="shell-avatar shell-avatar-btn"
-                aria-label={`Account: ${ROLE_LABELS[role]}`}
+                aria-label={`Account: ${displayName}, ${ROLE_LABELS[role]}`}
+                aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((open) => !open)}
               >
-                {initials(role)}
+                {initials(displayName)}
               </button>
               {menuOpen && (
                 <div className="shell-menu-pop" role="menu">
-                  <p className="shell-menu-role">{ROLE_LABELS[role]}</p>
+                  <p className="shell-menu-role">
+                    {fullName && <strong>{fullName}</strong>}
+                    {ROLE_LABELS[role]}
+                  </p>
                   <button type="button" role="menuitem" className="shell-menu-item" onClick={handleSignOut}>
                     Sign out
                   </button>
@@ -133,7 +182,7 @@ export default function Layout() {
             </div>
           )}
         </header>
-        <main className="shell-content">
+        <main className="shell-content" id="main-content" tabIndex={-1}>
           <Outlet />
         </main>
       </div>

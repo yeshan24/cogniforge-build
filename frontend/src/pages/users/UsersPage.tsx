@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ApiError, ROLES } from '../../api/client';
 import type { Role } from '../../api/client';
 import { formatDate } from '../../api/actions';
@@ -17,18 +17,15 @@ import DataTable from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
 import { LockIcon, PlusIcon, SearchIcon } from '../../components/Icons';
 import PageHeader from '../../components/PageHeader';
+import LoadMore from '../../components/LoadMore';
+import { usePagedList } from '../../components/usePagedList';
 import StatusBadge from '../../components/StatusBadge';
 import InviteUserModal from './InviteUserModal';
-
-interface Loaded {
-  rows: AdminUser[];
-  error: string | null;
-}
 
 const STATUSES: UserStatus[] = ['ACTIVE', 'INVITED', 'DISABLED'];
 
 export default function UsersPage() {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const list = usePagedList((page) => usersApi.list(page), 'Could not load users.');
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<Role | 'ALL'>('ALL');
   const [statusFilter, setStatusFilter] = useState<UserStatus | 'ALL'>('ALL');
@@ -36,20 +33,7 @@ export default function UsersPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    return usersApi
-      .list()
-      .then((rows) => setLoaded({ rows, error: null }))
-      .catch((err: unknown) =>
-        setLoaded({ rows: [], error: err instanceof ApiError ? err.message : 'Could not load users.' }),
-      );
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const rows = useMemo(() => loaded?.rows ?? [], [loaded]);
+  const rows = list.rows;
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter(
@@ -67,7 +51,7 @@ export default function UsersPage() {
     setBusyId(user.id);
     try {
       const updated = deactivating ? await usersApi.deactivate(user.id) : await usersApi.activate(user.id);
-      setLoaded((prev) => prev && { ...prev, rows: prev.rows.map((u) => (u.id === updated.id ? updated : u)) });
+      list.setRows((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Could not update the user.');
     } finally {
@@ -202,10 +186,12 @@ export default function UsersPage() {
             columns={columns}
             rows={visible}
             rowKey={(u) => String(u.id)}
-            loading={!loaded}
-            error={loaded?.error}
+            loading={list.loading}
+            error={list.error}
             emptyText={rows.length === 0 ? 'No users yet.' : 'No users match these filters.'}
+            label="Users"
           />
+          <LoadMore count={rows.length} hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
         </div>
 
         <aside className="ui-card usr-roles" aria-labelledby="usr-roles-title">
@@ -230,7 +216,7 @@ export default function UsersPage() {
         </aside>
       </div>
 
-      <InviteUserModal open={inviting} onClose={() => setInviting(false)} onInvited={() => void load()} />
+      <InviteUserModal open={inviting} onClose={() => setInviting(false)} onInvited={list.reload} />
     </>
   );
 }

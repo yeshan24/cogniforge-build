@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError } from '../../api/client';
 import {
   ACTION_STATUSES,
   ACTION_STATUS_LABELS,
@@ -16,14 +15,10 @@ import { canWriteActions } from '../../auth/roles';
 import Button from '../../components/Button';
 import { LinkIcon, PlusIcon, SearchIcon } from '../../components/Icons';
 import PageHeader from '../../components/PageHeader';
+import LoadMore from '../../components/LoadMore';
+import { usePagedList } from '../../components/usePagedList';
 
 type Scope = 'ALL' | 'MINE' | 'OVERDUE';
-
-interface Loaded {
-  mine: boolean;
-  actions: Action[];
-  error: string | null;
-}
 
 export default function ActionsPage() {
   const { role } = useAuth();
@@ -31,28 +26,10 @@ export default function ActionsPage() {
   const [scope, setScope] = useState<Scope>('ALL');
   const [status, setStatus] = useState<ActionStatus | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const mine = scope === 'MINE';
+  const list = usePagedList((page) => actionsApi.list(mine, page), 'Could not load actions.', mine);
 
-  useEffect(() => {
-    let cancelled = false;
-    actionsApi
-      .list(mine)
-      .then((actions) => {
-        if (!cancelled) setLoaded({ mine, actions, error: null });
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoaded({ mine, actions: [], error: err instanceof ApiError ? err.message : 'Could not load actions.' });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mine]);
-
-  const current = loaded?.mine === mine ? loaded : null;
-  const actions = useMemo(() => current?.actions ?? [], [current]);
+  const actions = list.rows;
   const overdueCount = actions.filter((a) => a.overdue).length;
 
   const visible = useMemo(() => {
@@ -69,7 +46,7 @@ export default function ActionsPage() {
   const scopes: [Scope, string][] = [
     ['ALL', 'All actions'],
     ['MINE', 'Assigned to me'],
-    ['OVERDUE', `Overdue ${current && !mine ? overdueCount : ''}`.trim()],
+    ['OVERDUE', `Overdue ${!list.loading && !mine ? `${overdueCount}${list.hasMore ? '+' : ''}` : ''}`.trim()],
   ];
 
   return (
@@ -127,13 +104,13 @@ export default function ActionsPage() {
         </div>
       </div>
 
-      {!current && <p className="muted">Loading actions...</p>}
-      {current?.error && (
+      {list.loading && <p className="muted" role="status">Loading actions...</p>}
+      {list.error && (
         <div className="error" role="alert">
-          {current.error}
+          {list.error}
         </div>
       )}
-      {current && !current.error && (
+      {!list.loading && !list.error && (
         <>
           {visible.length === 0 && (
             <p className="muted">{actions.length === 0 ? 'No actions yet.' : 'No actions match these filters.'}</p>
@@ -155,6 +132,7 @@ export default function ActionsPage() {
               );
             })}
           </div>
+          <LoadMore count={actions.length} hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
         </>
       )}
     </>

@@ -1,5 +1,6 @@
 package com.cogniforge.actions;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.actions.ActionService.ActionDetail;
 import com.cogniforge.actions.ActionService.ActionView;
 import com.cogniforge.compliance.CurrentUser;
@@ -55,8 +56,10 @@ public class ActionController {
 
     // All actions; mine=true keeps only those assigned to the signed-in user.
     @GetMapping
-    public List<ActionDetail> list(@RequestParam(defaultValue = "false") boolean mine) {
-        return service.list(mine ? currentUser.id() : null);
+    public List<ActionDetail> list(@RequestParam(defaultValue = "false") boolean mine,
+                                   @RequestParam(required = false) Integer limit,
+                                   @RequestParam(required = false) Integer offset) {
+        return service.list(mine ? currentUser.id() : null, Paging.of(limit, offset));
     }
 
     @GetMapping("/{id}")

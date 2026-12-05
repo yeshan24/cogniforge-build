@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, apiFetch } from '../api/client';
+import { ApiError } from '../api/client';
+import { complianceApi } from '../api/compliance';
 import type { Framework, Requirement } from '../api/client';
 import { ShieldIcon } from '../components/Icons';
 
@@ -18,7 +19,7 @@ export default function FrameworksPage() {
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch<Framework[]>('/api/frameworks')
+    complianceApi.frameworks()
       .then((data) => {
         if (!cancelled) setFrameworks(data);
       })
@@ -42,7 +43,7 @@ export default function FrameworksPage() {
     setRequirements([]);
     requestId.current += 1;
     const thisRequest = requestId.current;
-    apiFetch<Requirement[]>(`/api/frameworks/${encodeURIComponent(code)}/requirements`)
+    complianceApi.frameworkRequirements(code)
       .then((data) => {
         if (thisRequest === requestId.current) setRequirements(data);
       })

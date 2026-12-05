@@ -1,5 +1,6 @@
 package com.cogniforge.evidence;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.evidence.EvidenceFileStore.StoredFile;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -173,9 +174,9 @@ public class EvidenceService {
             "left join policies p on p.id = e.policy_id ";
 
     // All evidence, newest first.
-    public List<EvidenceSummary> list() {
+    public List<EvidenceSummary> list(Paging page) {
         LocalDate today = LocalDate.now();
-        return jdbc.query(SELECT + "order by e.created_at desc, e.id desc",
+        return jdbc.query(SELECT + "order by e.created_at desc, e.id desc" + Paging.SQL,
                 (rs, n) -> {
                     LocalDate validUntil = rs.getObject("valid_until", LocalDate.class);
                     return new EvidenceSummary(rs.getLong("id"), rs.getString("title"),
@@ -184,7 +185,7 @@ public class EvidenceService {
                             rs.getString("file_name"), nullableLong(rs, "file_size"),
                             rs.getObject("collected_on", LocalDate.class), validUntil,
                             displayStatus(rs.getString("review_status"), validUntil, today));
-                });
+                }, page.args());
     }
 
     public EvidenceDetail detail(long evidenceId, long userId) {

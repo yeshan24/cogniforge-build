@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError } from '../../api/client';
 import {
   CATEGORY_LABELS,
   STATUS_LABELS,
@@ -17,6 +16,8 @@ import DataTable from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
 import { LayersIcon, PlusIcon, SearchIcon } from '../../components/Icons';
 import PageHeader from '../../components/PageHeader';
+import LoadMore from '../../components/LoadMore';
+import { usePagedList } from '../../components/usePagedList';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
 import LinkList from './LinkList';
@@ -41,31 +42,13 @@ const COLUMNS: Column<Control>[] = [
 export default function ControlLibraryPage() {
   const { role } = useAuth();
   const navigate = useNavigate();
-  const [controls, setControls] = useState<Control[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const list = usePagedList((page) => controlsApi.list(page), 'Could not load controls.');
+  const controls = list.rows;
+  const { loading, error } = list;
   const [category, setCategory] = useState<ControlCategory | 'ALL'>('ALL');
   const [status, setStatus] = useState<ControlStatus | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    controlsApi
-      .list()
-      .then((data) => {
-        if (!cancelled) setControls(data);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Could not load controls.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -77,7 +60,9 @@ export default function ControlLibraryPage() {
     );
   }, [controls, category, status, query]);
 
-  const count = (s: ControlStatus) => controls.filter((c) => c.status === s).length;
+  // With more pages on the server the counts are a lower bound, shown as "100+".
+  const more = list.hasMore ? '+' : '';
+  const count = (s: ControlStatus) => `${controls.filter((c) => c.status === s).length}${more}`;
   const selected = controls.find((c) => c.id === selectedId) ?? null;
 
   return (
@@ -100,7 +85,7 @@ export default function ControlLibraryPage() {
       />
 
       <div className="ctl-stats">
-        <StatCard label="Total controls" value={loading ? '–' : controls.length} tone="info" />
+        <StatCard label="Total controls" value={loading ? '–' : `${controls.length}${more}`} tone="info" />
         <StatCard label="Effective" value={loading ? '–' : count('EFFECTIVE')} tone="success" />
         <StatCard label="Needs review" value={loading ? '–' : count('NEEDS_REVIEW')} tone="warning" />
         <StatCard label="Ineffective" value={loading ? '–' : count('INEFFECTIVE')} tone="danger" />
@@ -156,9 +141,11 @@ export default function ControlLibraryPage() {
             loading={loading}
             error={error}
             emptyText={controls.length === 0 ? 'No controls yet.' : 'No controls match these filters.'}
+            label="Controls"
             onRowClick={(c) => setSelectedId(c.id === selectedId ? null : c.id)}
             isRowSelected={(c) => c.id === selectedId}
           />
+          <LoadMore count={controls.length} hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
         </div>
 
         {selected && <ControlPanel control={selected} />}

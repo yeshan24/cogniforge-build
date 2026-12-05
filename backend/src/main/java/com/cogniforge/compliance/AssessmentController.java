@@ -1,5 +1,6 @@
 package com.cogniforge.compliance;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.compliance.AssessmentService.AssessmentSummary;
 import com.cogniforge.compliance.AssessmentService.ChecklistItemView;
 import com.cogniforge.compliance.AssessmentService.GapRegisterRow;
@@ -47,8 +48,9 @@ public class AssessmentController {
     }
 
     @GetMapping
-    public List<AssessmentSummary> list() {
-        return service.list();
+    public List<AssessmentSummary> list(@RequestParam(required = false) Integer limit,
+                                        @RequestParam(required = false) Integer offset) {
+        return service.list(Paging.of(limit, offset));
     }
 
     @GetMapping("/{id}")
@@ -70,8 +72,9 @@ public class AssessmentController {
     }
 
     @GetMapping("/gaps")
-    public List<GapRegisterRow> gaps() {
-        return service.gapRegister();
+    public List<GapRegisterRow> gaps(@RequestParam(required = false) Integer limit,
+                                     @RequestParam(required = false) Integer offset) {
+        return service.gapRegister(Paging.of(limit, offset));
     }
 
     @GetMapping("/gaps/open")

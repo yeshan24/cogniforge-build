@@ -1,5 +1,6 @@
 package com.cogniforge.controls;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.controls.ControlDtos.ControlView;
 import com.cogniforge.controls.ControlDtos.CreateControlRequest;
 import com.cogniforge.controls.ControlDtos.MappingCell;
@@ -38,8 +39,8 @@ public class ControlService {
         this.jdbc = jdbc;
     }
 
-    public List<ControlView> list() {
-        return jdbc.query(SELECT + "where c.deleted_at is null order by c.code", this::map);
+    public List<ControlView> list(Paging page) {
+        return jdbc.query(SELECT + "where c.deleted_at is null order by c.code, c.id" + Paging.SQL, this::map, page.args());
     }
 
     public ControlView get(long id) {

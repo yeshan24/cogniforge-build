@@ -1,5 +1,7 @@
 package com.cogniforge.auth;
 
+import com.cogniforge.common.OffsetPage;
+import com.cogniforge.common.Paging;
 import com.cogniforge.auth.AuthDtos.AdminUserView;
 import com.cogniforge.auth.AuthDtos.CreateUserRequest;
 import com.cogniforge.auth.AuthDtos.InvitationResponse;
@@ -57,7 +59,7 @@ public class AuthService {
         if (user == null || user.getStatus() != UserStatus.ACTIVE || !passwordMatches) {
             throw new ResponseStatusException(UNAUTHORIZED, GENERIC_LOGIN_ERROR);
         }
-        return new LoginResponse(jwtService.issue(user), "Bearer", user.getRole().getName());
+        return new LoginResponse(jwtService.issue(user), "Bearer", user.getRole().getName(), user.getFullName());
     }
 
     @Transactional
@@ -103,8 +105,8 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
-    public List<AdminUserView> listUsers() {
-        return users.findAll(Sort.by("fullName")).stream().map(AdminUserView::of).toList();
+    public List<AdminUserView> listUsers(Paging page) {
+        return users.findAll(new OffsetPage(page, Sort.by("fullName", "id"))).stream().map(AdminUserView::of).toList();
     }
 
     @Transactional

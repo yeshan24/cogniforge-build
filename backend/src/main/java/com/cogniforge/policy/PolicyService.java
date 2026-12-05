@@ -1,5 +1,6 @@
 package com.cogniforge.policy;
 
+import com.cogniforge.common.Paging;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -176,21 +177,26 @@ public class PolicyService {
         }
     }
 
-    public List<PolicySummary> list() {
+    public List<PolicySummary> list(Paging page) {
+        return summaries("order by p.title, p.id" + Paging.SQL, page.args());
+    }
+
+    // Counts cover every policy, so they are not paged.
+    private List<PolicySummary> summaries(String orderAndLimit, Object... args) {
         LocalDate today = LocalDate.now();
         return jdbc.query(
                 "select p.id, p.title, p.category, u.full_name as owner_name, v.version_label, v.status, v.expiry_date " +
                 "from policies p join users u on u.id = p.owner_id " +
                 "join lateral (select version_label, status, expiry_date from policy_versions " +
                 "where policy_id = p.id order by id desc limit 1) v on true " +
-                "order by p.title",
+                orderAndLimit,
                 (rs, i) -> {
                     LocalDate expiry = rs.getObject("expiry_date", LocalDate.class);
                     return new PolicySummary(rs.getLong("id"), rs.getString("title"), rs.getString("category"),
                             rs.getString("version_label"),
                             displayStatus(rs.getString("status"), expiry, today),
                             rs.getString("owner_name"), expiry);
-                });
+                }, args);
     }
 
     public Counts counts() {
@@ -198,7 +204,7 @@ public class PolicyService {
         int inReview = 0;
         int approved = 0;
         int expiring = 0;
-        for (PolicySummary p : list()) {
+        for (PolicySummary p : summaries("")) {
             switch (p.status()) {
                 case "DRAFT", "CHANGES_REQUESTED" -> draft++;
                 case "IN_REVIEW" -> inReview++;

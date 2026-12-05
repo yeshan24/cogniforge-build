@@ -1,18 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, apiFetch } from '../api/client';
+import { usePageTitle } from '../components/usePageTitle';
 
 const MIN_PASSWORD_LENGTH = 12;
 
 export default function ActivatePage() {
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token');
+  // The token is in the fragment (#token=...), so it is never sent to a server, logged or put in a Referer.
+  // ?token= is still read for links issued before this change. The URL is cleaned once the token is read.
+  const [token] = useState(readInvitationToken);
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  usePageTitle('Activate account');
+  useEffect(() => {
+    if (window.location.hash || window.location.search) window.history.replaceState(null, '', window.location.pathname);
+  }, []);
 
   if (!token) {
     return (
@@ -101,4 +107,10 @@ export default function ActivatePage() {
       </div>
     </div>
   );
+}
+
+function readInvitationToken(): string | null {
+  const fromHash = new URLSearchParams(window.location.hash.slice(1)).get('token');
+  const token = fromHash ?? new URLSearchParams(window.location.search).get('token');
+  return token;
 }

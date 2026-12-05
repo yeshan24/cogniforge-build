@@ -5,6 +5,8 @@ import type { LoginResponse, Role } from '../api/client';
 
 interface AuthContextValue {
   role: Role | null;
+  /** The signed-in user's full name, shown in the shell and in exported reports. */
+  fullName: string | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
@@ -14,10 +16,12 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role | null>(null);
+  const [fullName, setFullName] = useState<string | null>(null);
 
   const logout = useCallback(() => {
     setAccessToken(null);
     setRole(null);
+    setFullName(null);
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -27,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setAccessToken(result.accessToken);
     setRole(result.role);
+    setFullName(result.fullName);
   }, []);
 
   // If the server rejects our token (for example it expired), sign the user out.
@@ -36,8 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [logout]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ role, isAuthenticated: role !== null, login, logout }),
-    [role, login, logout],
+    () => ({ role, fullName, isAuthenticated: role !== null, login, logout }),
+    [role, fullName, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

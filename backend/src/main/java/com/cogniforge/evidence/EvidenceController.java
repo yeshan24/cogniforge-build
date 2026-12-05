@@ -1,5 +1,6 @@
 package com.cogniforge.evidence;
 
+import com.cogniforge.common.Paging;
 import com.cogniforge.evidence.EvidenceService.EvidenceDetail;
 import com.cogniforge.evidence.EvidenceService.EvidenceSummary;
 import com.cogniforge.evidence.EvidenceService.EvidenceView;
@@ -63,8 +64,9 @@ public class EvidenceController {
     }
 
     @GetMapping
-    public List<EvidenceSummary> list() {
-        return service.list();
+    public List<EvidenceSummary> list(@RequestParam(required = false) Integer limit,
+                                      @RequestParam(required = false) Integer offset) {
+        return service.list(Paging.of(limit, offset));
     }
 
     @GetMapping("/{id}")

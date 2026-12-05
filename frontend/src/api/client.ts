@@ -15,6 +15,7 @@ export interface LoginResponse {
   accessToken: string;
   tokenType: string;
   role: Role;
+  fullName: string;
 }
 
 export interface Framework {
@@ -59,7 +60,22 @@ export class ApiError extends Error {
   }
 }
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+/** limit/offset paging, as the list endpoints accept it. Without a page they return at most 500 rows. */
+export interface Page {
+  limit: number;
+  offset: number;
+}
+
+/** Rows a list screen loads at a time. */
+export const PAGE_SIZE = 100;
+
+/** Adds ?limit=&offset= (or &limit=...) to a path when a page is given. */
+export function withPage(path: string, page?: Page): string {
+  if (!page) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}limit=${page.limit}&offset=${page.offset}`;
+}
 
 interface RequestOptions {
   method?: HttpMethod;
@@ -134,6 +150,5 @@ export const api = {
   get: <T>(path: string) => apiFetch<T>(path),
   post: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'PUT', body }),
-  patch: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'PATCH', body }),
   delete: <T = void>(path: string) => apiFetch<T>(path, { method: 'DELETE' }),
 };
