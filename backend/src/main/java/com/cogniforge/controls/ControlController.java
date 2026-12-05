@@ -2,6 +2,7 @@ package com.cogniforge.controls;
 
 import com.cogniforge.controls.ControlDtos.ControlView;
 import com.cogniforge.controls.ControlDtos.CreateControlRequest;
+import com.cogniforge.controls.ControlDtos.MappingCell;
 import com.cogniforge.controls.ControlDtos.UpdateControlRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 // Reads: any signed-in user. Writes: Security Manager and Security Officer only.
 // The check is enforced on the server by @PreAuthorize, not only in the UI.
@@ -27,6 +29,16 @@ public class ControlController {
     @GetMapping
     public List<ControlView> list() {
         return service.list();
+    }
+
+    @GetMapping("/next-code")
+    public Map<String, String> nextCode() {
+        return Map.of("code", service.nextCode());
+    }
+
+    @GetMapping("/mappings")
+    public List<MappingCell> mappings() {
+        return service.mappings();
     }
 
     @GetMapping("/{id}")

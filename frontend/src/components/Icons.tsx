@@ -122,3 +122,45 @@ export function CloseIcon({ size }: { size?: number }) {
     </Icon>
   );
 }
+
+export function PlusIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
+export function CheckIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Icon>
+  );
+}
+
+export function ArrowLeftIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M19 12H5M11 6l-6 6 6 6" />
+    </Icon>
+  );
+}
+
+export function LinkIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+    </Icon>
+  );
+}
+
+export function EditIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+      <path d="M13.5 6.5l4 4" />
+    </Icon>
+  );
+}

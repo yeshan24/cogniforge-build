@@ -1,15 +1,9 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { ROLE_LABELS } from '../auth/roles';
 import { BellIcon, SearchIcon, ShieldIcon } from './Icons';
 import { NAV_SECTIONS, canSee, crumbsFor, isActive } from './navigation';
-
-function formatRole(role: string): string {
-  return role
-    .split('_')
-    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-    .join(' ');
-}
 
 function initials(role: string): string {
   return role
@@ -77,7 +71,7 @@ export default function Layout() {
           <div className="shell-user">
             <span className="shell-avatar">{initials(role)}</span>
             <span className="shell-user-text">
-              <span className="shell-user-role">{formatRole(role)}</span>
+              <span className="shell-user-role">{ROLE_LABELS[role]}</span>
               <span className="shell-user-sub">Signed in</span>
             </span>
           </div>
@@ -122,7 +116,7 @@ export default function Layout() {
               <button
                 type="button"
                 className="shell-avatar shell-avatar-btn"
-                aria-label={`Account: ${formatRole(role)}`}
+                aria-label={`Account: ${ROLE_LABELS[role]}`}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((open) => !open)}
               >
@@ -130,7 +124,7 @@ export default function Layout() {
               </button>
               {menuOpen && (
                 <div className="shell-menu-pop" role="menu">
-                  <p className="shell-menu-role">{formatRole(role)}</p>
+                  <p className="shell-menu-role">{ROLE_LABELS[role]}</p>
                   <button type="button" role="menuitem" className="shell-menu-item" onClick={handleSignOut}>
                     Sign out
                   </button>

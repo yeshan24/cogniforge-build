@@ -67,7 +67,15 @@ export const NAV_SECTIONS: NavSection[] = [
 // Pages that are reached from a nav item but are not in the sidebar themselves.
 const EXTRA_CRUMBS: Record<string, string[]> = {
   '/frameworks': ['Compliance', 'Frameworks'],
+  '/controls/new': ['Control Library', 'New control'],
+  '/controls/mapping': ['Control Library', 'Mapping matrix'],
 };
+
+// Sub-pages with an id in the path.
+const PATTERN_CRUMBS: [RegExp, string[]][] = [
+  [/^\/controls\/\d+\/edit$/, ['Control Library', 'Edit control']],
+  [/^\/controls\/\d+$/, ['Control Library', 'Control details']],
+];
 
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
 
@@ -76,7 +84,7 @@ export function canSee(item: NavItem, role: Role | null): boolean {
 }
 
 export function crumbsFor(pathname: string): string[] {
-  return EXTRA_CRUMBS[pathname] ?? NAV_ITEMS.find((item) => item.path === pathname)?.crumbs ?? [];
+  return EXTRA_CRUMBS[pathname] ?? PATTERN_CRUMBS.find(([re]) => re.test(pathname))?.[1] ?? NAV_ITEMS.find((item) => item.path === pathname)?.crumbs ?? [];
 }
 
 export function isActive(item: NavItem, pathname: string): boolean {

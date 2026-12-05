@@ -9,7 +9,7 @@ import java.util.List;
 public class FrameworkService {
 
     public record FrameworkSummary(String code, String name, String version, long clauseCount) {}
-    public record RequirementView(String clauseRef, String title) {}
+    public record RequirementView(long id, String clauseRef, String title) {}
 
     private final JdbcTemplate jdbc;
 
@@ -35,13 +35,13 @@ public class FrameworkService {
     // Sorts clause references numerically (A.5.2 before A.5.10), not as text
     public List<RequirementView> listRequirements(String code) {
         return jdbc.query("""
-                select r.clause_ref, r.title
+                select r.id, r.clause_ref, r.title
                 from requirements r
                 join frameworks f on f.id = r.framework_id
                 where f.code = ?
                 order by string_to_array(substring(r.clause_ref from 3), '.')::int[]
                 """,
-                (rs, n) -> new RequirementView(rs.getString("clause_ref"), rs.getString("title")),
+                (rs, n) -> new RequirementView(rs.getLong("id"), rs.getString("clause_ref"), rs.getString("title")),
                 code);
     }
 }

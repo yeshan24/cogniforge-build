@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { AuthProvider } from './auth/AuthContext';
+import { CONTROL_WRITERS } from './auth/roles';
 import RequireAuth from './auth/RequireAuth';
 import Layout from './components/Layout';
 import { NAV_ITEMS } from './components/navigation';
@@ -9,12 +10,17 @@ import ComingSoonPage from './pages/ComingSoonPage';
 import DashboardPage from './pages/DashboardPage';
 import FrameworksPage from './pages/FrameworksPage';
 import LoginPage from './pages/LoginPage';
+import ControlDetailPage from './pages/controls/ControlDetailPage';
+import ControlFormPage from './pages/controls/ControlFormPage';
+import ControlLibraryPage from './pages/controls/ControlLibraryPage';
+import MappingMatrixPage from './pages/controls/MappingMatrixPage';
 
 // Built screens. Every other sidebar item shows ComingSoonPage until it is built.
 const PAGES: Record<string, ReactElement> = {
   '/dashboard': <DashboardPage />,
   // Compliance currently opens the frameworks list.
   '/compliance': <Navigate to="/frameworks" replace />,
+  '/controls': <ControlLibraryPage />,
 };
 
 export default function App() {
@@ -35,6 +41,13 @@ export default function App() {
                 </Route>
               ))}
               <Route path="/frameworks" element={<FrameworksPage />} />
+              <Route path="/controls/mapping" element={<MappingMatrixPage />} />
+              <Route path="/controls/:id" element={<ControlDetailPage />} />
+              {/* The server also refuses these writes for other roles (@PreAuthorize). */}
+              <Route element={<RequireAuth allowedRoles={CONTROL_WRITERS} />}>
+                <Route path="/controls/new" element={<ControlFormPage />} />
+                <Route path="/controls/:id/edit" element={<ControlFormPage />} />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/login" replace />} />
