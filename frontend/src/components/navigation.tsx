@@ -42,7 +42,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Compliance', path: '/compliance', icon: <ShieldIcon />, crumbs: ['Compliance'], matches: ['/frameworks'] },
       { label: 'Control Library', path: '/controls', icon: <LayersIcon />, crumbs: ['Control Library'] },
       { label: 'Policies & Docs', path: '/policies', icon: <FileIcon />, crumbs: ['Policies & Docs'] },
-      { label: 'Evidence', path: '/evidence', icon: <FolderCheckIcon />, crumbs: ['Evidence'] },
+      { label: 'Evidence', path: '/evidence', icon: <FolderCheckIcon />, crumbs: ['Security Evidence'] },
       { label: 'Actions', path: '/actions', icon: <ListCheckIcon />, crumbs: ['Actions'] },
     ],
   },
@@ -72,6 +72,7 @@ const EXTRA_CRUMBS: Record<string, string[]> = {
   '/controls/mapping': ['Control Library', 'Mapping matrix'],
   '/policies/new': ['Policies & Docs', 'Upload'],
   '/policies/approvals': ['Policies & Docs', 'Approvals'],
+  '/evidence/new': ['Evidence', 'Upload'],
 };
 
 // Sub-pages with an id in the path.
@@ -82,6 +83,7 @@ const PATTERN_CRUMBS: [RegExp, string[]][] = [
   [/^\/controls\/\d+$/, ['Control Library', 'Control details']],
   [/^\/policies\/\d+\/versions\/new$/, ['Policies & Docs', 'New version']],
   [/^\/policies\/\d+$/, ['Policies & Docs', 'Document details']],
+  [/^\/evidence\/\d+$/, ['Evidence', 'Evidence details']],
 ];
 
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);

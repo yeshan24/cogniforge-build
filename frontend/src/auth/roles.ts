@@ -44,3 +44,17 @@ export const ASSESSMENT_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER
 export function canWriteAssessments(role: Role | null): boolean {
   return role !== null && ASSESSMENT_WRITERS.includes(role);
 }
+
+// Must match WRITERS in EvidenceController on the server (submit, upload and replace files).
+export const EVIDENCE_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER'];
+
+export function canWriteEvidence(role: Role | null): boolean {
+  return role !== null && EVIDENCE_WRITERS.includes(role);
+}
+
+// Must match the review rule in EvidenceController on the server.
+export const EVIDENCE_REVIEWERS: Role[] = ['INTERNAL_ASSESSOR', 'SECURITY_MANAGER'];
+
+export function canReviewEvidence(role: Role | null): boolean {
+  return role !== null && EVIDENCE_REVIEWERS.includes(role);
+}
