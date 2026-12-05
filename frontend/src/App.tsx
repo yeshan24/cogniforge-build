@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { AuthProvider } from './auth/AuthContext';
-import { CONTROL_WRITERS } from './auth/roles';
+import { ACTION_WRITERS, CONTROL_WRITERS } from './auth/roles';
 import RequireAuth from './auth/RequireAuth';
 import Layout from './components/Layout';
 import { NAV_ITEMS } from './components/navigation';
@@ -10,6 +10,9 @@ import ComingSoonPage from './pages/ComingSoonPage';
 import DashboardPage from './pages/DashboardPage';
 import FrameworksPage from './pages/FrameworksPage';
 import LoginPage from './pages/LoginPage';
+import ActionDetailPage from './pages/actions/ActionDetailPage';
+import ActionFormPage from './pages/actions/ActionFormPage';
+import ActionsPage from './pages/actions/ActionsPage';
 import ControlDetailPage from './pages/controls/ControlDetailPage';
 import ControlFormPage from './pages/controls/ControlFormPage';
 import ControlLibraryPage from './pages/controls/ControlLibraryPage';
@@ -21,6 +24,7 @@ const PAGES: Record<string, ReactElement> = {
   // Compliance currently opens the frameworks list.
   '/compliance': <Navigate to="/frameworks" replace />,
   '/controls': <ControlLibraryPage />,
+  '/actions': <ActionsPage />,
 };
 
 export default function App() {
@@ -47,6 +51,10 @@ export default function App() {
               <Route element={<RequireAuth allowedRoles={CONTROL_WRITERS} />}>
                 <Route path="/controls/new" element={<ControlFormPage />} />
                 <Route path="/controls/:id/edit" element={<ControlFormPage />} />
+              </Route>
+              <Route path="/actions/:id" element={<ActionDetailPage />} />
+              <Route element={<RequireAuth allowedRoles={ACTION_WRITERS} />}>
+                <Route path="/actions/new" element={<ActionFormPage />} />
               </Route>
             </Route>
           </Route>
