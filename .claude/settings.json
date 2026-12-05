@@ -1,0 +1,5 @@
+{
+  "permissions": {
+    "deny": ["Read(./infra/.env)", "Read(./infra/.env.*)"]
+  }
+}
