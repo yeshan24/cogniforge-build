@@ -30,7 +30,9 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
                                             UserRepository users) throws Exception {
         http
-            // Bearer tokens in headers are not sent automatically by browsers, so CSRF does not apply.
+            // Bearer tokens in headers are not sent automatically by browsers. The refresh cookie is
+            // SameSite=Strict, so other sites cannot make the browser send it to /api/auth/refresh or
+            // /logout, and CORS stops them reading the new access token.
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .cors(Customizer.withDefaults())
@@ -44,7 +46,8 @@ public class SecurityConfig {
                 .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
                         "camera=(), microphone=(), geolocation=(), payment=()")))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/activate").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/activate",
+                        "/api/auth/refresh", "/api/auth/logout").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("IT_ADMINISTRATOR")
                 .anyRequest().authenticated())
@@ -61,11 +64,13 @@ public class SecurityConfig {
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.allowed-origin}") String origin) {
-        // Exactly one origin, the configured frontend. No credentials: the token goes in a header.
+        // Exactly one origin, the configured frontend. Credentials are allowed so the browser
+        // sends the refresh cookie; the access token still goes in a header.
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of(origin));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowCredentials(true);
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
