@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -29,13 +30,18 @@ public class PolicyController {
             @NotBlank @Size(max = 150) String title,
             @NotBlank @Size(max = 50) String category,
             @NotNull LocalDate effectiveDate,
-            @NotNull LocalDate expiryDate) {}
+            @NotNull LocalDate expiryDate,
+            @Size(max = 20) String version,
+            @Size(max = 255) String changeNote,
+            @Size(max = 255) String fileName,
+            Long ownerId) {}
 
     public record NewVersionRequest(
             @NotBlank @Size(max = 20) String version,
             @NotBlank @Size(max = 255) String changeNote,
             @NotNull LocalDate effectiveDate,
-            @NotNull LocalDate expiryDate) {}
+            @NotNull LocalDate expiryDate,
+            @Size(max = 255) String fileName) {}
 
     public record ReviewRequest(@NotBlank String decision, @Size(max = 500) String comment) {}
 
@@ -53,7 +59,8 @@ public class PolicyController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(WRITERS)
     public Map<String, Long> create(@Valid @RequestBody CreatePolicyRequest r) {
-        long id = service.create(r.title(), r.category(), r.effectiveDate(), r.expiryDate(), currentUser.id());
+        long id = service.create(new PolicyService.NewPolicy(r.title(), r.category(), r.effectiveDate(),
+                r.expiryDate(), r.version(), r.changeNote(), r.fileName(), r.ownerId()), currentUser.id());
         return Map.of("id", id);
     }
 
@@ -68,8 +75,13 @@ public class PolicyController {
     }
 
     @GetMapping("/approvals")
-    public List<QueueItem> approvals() {
-        return service.approvals();
+    public List<QueueItem> approvals(@RequestParam(defaultValue = "pending") String view) {
+        return switch (view) {
+            case "pending" -> service.approvals();
+            case "approved" -> service.reviewedBy(currentUser.id());
+            case "rejected" -> service.changesRequested();
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown view");
+        };
     }
 
     @GetMapping("/{id}")
@@ -82,7 +94,7 @@ public class PolicyController {
     @PreAuthorize(WRITERS)
     public Map<String, Long> addVersion(@PathVariable long id, @Valid @RequestBody NewVersionRequest r) {
         long versionId = service.addVersion(id, r.version(), r.changeNote(),
-                r.effectiveDate(), r.expiryDate(), currentUser.id());
+                r.effectiveDate(), r.expiryDate(), r.fileName(), currentUser.id());
         return Map.of("id", versionId);
     }
 

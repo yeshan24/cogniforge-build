@@ -23,3 +23,17 @@ export const ACTION_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER'];
 export function canWriteActions(role: Role | null): boolean {
   return role !== null && ACTION_WRITERS.includes(role);
 }
+
+// Must match WRITERS in PolicyController on the server (create, new version, submit, link controls).
+export const POLICY_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER'];
+
+export function canWritePolicies(role: Role | null): boolean {
+  return role !== null && POLICY_WRITERS.includes(role);
+}
+
+// Must match REVIEWERS in PolicyController on the server (review and publish).
+export const POLICY_REVIEWERS: Role[] = ['SECURITY_MANAGER', 'EXECUTIVE_REVIEWER'];
+
+export function canReviewPolicies(role: Role | null): boolean {
+  return role !== null && POLICY_REVIEWERS.includes(role);
+}

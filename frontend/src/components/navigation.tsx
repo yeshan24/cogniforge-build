@@ -69,12 +69,16 @@ const EXTRA_CRUMBS: Record<string, string[]> = {
   '/frameworks': ['Compliance', 'Frameworks'],
   '/controls/new': ['Control Library', 'New control'],
   '/controls/mapping': ['Control Library', 'Mapping matrix'],
+  '/policies/new': ['Policies & Docs', 'Upload'],
+  '/policies/approvals': ['Policies & Docs', 'Approvals'],
 };
 
 // Sub-pages with an id in the path.
 const PATTERN_CRUMBS: [RegExp, string[]][] = [
   [/^\/controls\/\d+\/edit$/, ['Control Library', 'Edit control']],
   [/^\/controls\/\d+$/, ['Control Library', 'Control details']],
+  [/^\/policies\/\d+\/versions\/new$/, ['Policies & Docs', 'New version']],
+  [/^\/policies\/\d+$/, ['Policies & Docs', 'Document details']],
 ];
 
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
