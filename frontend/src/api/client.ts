@@ -57,8 +57,10 @@ export class ApiError extends Error {
   }
 }
 
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: HttpMethod;
   body?: unknown;
 }
 
@@ -105,3 +107,12 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
   return (await response.json()) as T;
 }
+
+// Short helpers. Every call goes through apiFetch, so the token is always attached.
+export const api = {
+  get: <T>(path: string) => apiFetch<T>(path),
+  post: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'POST', body }),
+  put: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'PUT', body }),
+  patch: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'PATCH', body }),
+  delete: <T = void>(path: string) => apiFetch<T>(path, { method: 'DELETE' }),
+};
