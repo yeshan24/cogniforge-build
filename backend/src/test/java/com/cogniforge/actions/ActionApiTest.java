@@ -18,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -159,5 +161,59 @@ class ActionApiTest {
         long actionId = createAction(gapId);
         setStatus(actionId, "DONE", 200);
         setStatus(actionId, "IN_PROGRESS", 409);
+    }
+
+    @Test
+    void anonymousListIsRefused() throws Exception {
+        mvc.perform(get("/api/actions")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void listAllIncludesJoinedDetails() throws Exception {
+        long gapId = createOpenGap();
+        long actionId = createAction(gapId);
+        String row = "$[?(@.id == " + actionId + ")]";
+        mvc.perform(get("/api/actions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(row + ".title", contains("Fix it")))
+                .andExpect(jsonPath(row + ".gapDescription", contains("Test gap")))
+                .andExpect(jsonPath(row + ".createdByName", contains("Officer")))
+                .andExpect(jsonPath(row + ".overdue", contains(false)));
+    }
+
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void mineOnlyListsActionsAssignedToMe() throws Exception {
+        long gapId = createOpenGap();
+        long mineId = createAction(gapId);
+        long otherId = createAction(gapId);
+        jdbc.update("update corrective_actions set assignee_id = (select id from users where email = ?) where id = ?",
+                OFFICER, mineId);
+        mvc.perform(get("/api/actions").param("mine", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + mineId + ")].assigneeName", contains("Officer")))
+                .andExpect(jsonPath("$[?(@.id == " + otherId + ")]", empty()));
+    }
+
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void detailShowsActionAndOverdueFlag() throws Exception {
+        long gapId = createOpenGap();
+        long actionId = createAction(gapId);
+        jdbc.update("update corrective_actions set due_date = current_date - 3 where id = ?", actionId);
+        mvc.perform(get("/api/actions/" + actionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(actionId))
+                .andExpect(jsonPath("$.gapId").value(gapId))
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.clauseRef").isNotEmpty())
+                .andExpect(jsonPath("$.overdue").value(true));
+    }
+
+    @Test
+    @WithMockUser(roles = "EXECUTIVE_REVIEWER")
+    void unknownActionIsNotFound() throws Exception {
+        mvc.perform(get("/api/actions/999999999")).andExpect(status().isNotFound());
     }
 }

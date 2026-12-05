@@ -2,11 +2,13 @@ package com.cogniforge.actions;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +19,41 @@ public class ActionService {
 
     public record ActionView(long id, long gapId, String title, String description,
                              Long assigneeId, LocalDate dueDate, String status) {}
+
+    // List and detail rows: joined with gap, requirement and user names for the Actions screens.
+    public record ActionDetail(long id, long gapId, String gapDescription, String clauseRef,
+                               String title, String description, Long assigneeId, String assigneeName,
+                               LocalDate dueDate, String status, boolean overdue,
+                               OffsetDateTime createdAt, String createdByName, OffsetDateTime completedAt) {}
+
+    private static final String DETAIL_SELECT = """
+            select a.id, a.gap_id, g.description as gap_description, r.clause_ref,
+                   a.title, a.description, a.assignee_id, u.full_name as assignee_name,
+                   a.due_date, a.status, (a.status <> 'DONE' and a.due_date < current_date) as overdue,
+                   a.created_at, c.full_name as created_by_name, a.completed_at
+            from corrective_actions a
+            join compliance_gaps g on g.id = a.gap_id
+            join checklist_items ci on ci.id = g.checklist_item_id
+            join requirements r on r.id = ci.requirement_id
+            join users c on c.id = a.created_by
+            left join users u on u.id = a.assignee_id
+            """;
+
+    private static final RowMapper<ActionDetail> DETAIL_ROW = (rs, i) -> new ActionDetail(
+            rs.getLong("id"),
+            rs.getLong("gap_id"),
+            rs.getString("gap_description"),
+            rs.getString("clause_ref"),
+            rs.getString("title"),
+            rs.getString("description"),
+            (Long) rs.getObject("assignee_id"),
+            rs.getString("assignee_name"),
+            rs.getObject("due_date", LocalDate.class),
+            rs.getString("status"),
+            rs.getBoolean("overdue"),
+            rs.getObject("created_at", OffsetDateTime.class),
+            rs.getString("created_by_name"),
+            rs.getObject("completed_at", OffsetDateTime.class));
 
     private static final Set<String> STATUSES = Set.of("OPEN", "IN_PROGRESS", "DONE");
 
@@ -67,6 +104,23 @@ public class ActionService {
                         rs.getObject("due_date", LocalDate.class),
                         rs.getString("status")),
                 gapId);
+    }
+
+    // All actions, or only those assigned to one user when assigneeId is given.
+    public List<ActionDetail> list(Long assigneeId) {
+        if (assigneeId == null) {
+            return jdbc.query(DETAIL_SELECT + " order by a.due_date, a.id", DETAIL_ROW);
+        }
+        return jdbc.query(DETAIL_SELECT + " where a.assignee_id = ? order by a.due_date, a.id",
+                DETAIL_ROW, assigneeId);
+    }
+
+    public ActionDetail get(long id) {
+        List<ActionDetail> rows = jdbc.query(DETAIL_SELECT + " where a.id = ?", DETAIL_ROW, id);
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Action not found");
+        }
+        return rows.get(0);
     }
 
     // OPEN -> IN_PROGRESS -> DONE (OPEN -> DONE also allowed). DONE is final.

@@ -16,3 +16,10 @@ export const CONTROL_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER'];
 export function canWriteControls(role: Role | null): boolean {
   return role !== null && CONTROL_WRITERS.includes(role);
 }
+
+// Must match WRITERS in ActionController on the server (create and status changes).
+export const ACTION_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER'];
+
+export function canWriteActions(role: Role | null): boolean {
+  return role !== null && ACTION_WRITERS.includes(role);
+}

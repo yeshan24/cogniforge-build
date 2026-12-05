@@ -1,5 +1,6 @@
 package com.cogniforge.actions;
 
+import com.cogniforge.actions.ActionService.ActionDetail;
 import com.cogniforge.actions.ActionService.ActionView;
 import com.cogniforge.compliance.CurrentUser;
 import jakarta.validation.Valid;
@@ -47,9 +48,20 @@ public class ActionController {
         return Map.of("id", id);
     }
 
-    @GetMapping
+    @GetMapping(params = "gapId")
     public List<ActionView> forGap(@RequestParam long gapId) {
         return service.forGap(gapId);
+    }
+
+    // All actions; mine=true keeps only those assigned to the signed-in user.
+    @GetMapping
+    public List<ActionDetail> list(@RequestParam(defaultValue = "false") boolean mine) {
+        return service.list(mine ? currentUser.id() : null);
+    }
+
+    @GetMapping("/{id}")
+    public ActionDetail get(@PathVariable long id) {
+        return service.get(id);
     }
 
     @PutMapping("/{id}/status")
