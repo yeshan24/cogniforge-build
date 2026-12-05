@@ -5,6 +5,8 @@ export interface Column<T> {
   header: string;
   render: (row: T) => ReactNode;
   align?: 'left' | 'right';
+  /** Optional fixed column width, e.g. '90px' or '15%'. */
+  width?: string;
 }
 
 interface DataTableProps<T> {
@@ -40,7 +42,7 @@ export default function DataTable<T>({
         <thead>
           <tr>
             {columns.map((col) => (
-              <th key={col.key} style={{ textAlign: col.align ?? 'left' }}>
+              <th key={col.key} style={{ textAlign: col.align ?? 'left', width: col.width }}>
                 {col.header}
               </th>
             ))}

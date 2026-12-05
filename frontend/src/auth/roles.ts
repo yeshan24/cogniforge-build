@@ -37,3 +37,10 @@ export const POLICY_REVIEWERS: Role[] = ['SECURITY_MANAGER', 'EXECUTIVE_REVIEWER
 export function canReviewPolicies(role: Role | null): boolean {
   return role !== null && POLICY_REVIEWERS.includes(role);
 }
+
+// Must match WRITERS in AssessmentController on the server (run assessments, record results).
+export const ASSESSMENT_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER', 'INTERNAL_ASSESSOR'];
+
+export function canWriteAssessments(role: Role | null): boolean {
+  return role !== null && ASSESSMENT_WRITERS.includes(role);
+}

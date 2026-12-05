@@ -10,6 +10,10 @@ import ComingSoonPage from './pages/ComingSoonPage';
 import DashboardPage from './pages/DashboardPage';
 import FrameworksPage from './pages/FrameworksPage';
 import LoginPage from './pages/LoginPage';
+import AssessmentChecklistPage from './pages/compliance/AssessmentChecklistPage';
+import CompliancePage from './pages/compliance/CompliancePage';
+import GapsRegisterPage from './pages/compliance/GapsRegisterPage';
+import RequirementDetailPage from './pages/compliance/RequirementDetailPage';
 import ActionDetailPage from './pages/actions/ActionDetailPage';
 import ActionFormPage from './pages/actions/ActionFormPage';
 import ActionsPage from './pages/actions/ActionsPage';
@@ -25,8 +29,7 @@ import PolicyFormPage from './pages/policies/PolicyFormPage';
 // Built screens. Every other sidebar item shows ComingSoonPage until it is built.
 const PAGES: Record<string, ReactElement> = {
   '/dashboard': <DashboardPage />,
-  // Compliance currently opens the frameworks list.
-  '/compliance': <Navigate to="/frameworks" replace />,
+  '/compliance': <CompliancePage />,
   '/controls': <ControlLibraryPage />,
   '/policies': <PoliciesPage />,
   '/actions': <ActionsPage />,
@@ -50,6 +53,10 @@ export default function App() {
                 </Route>
               ))}
               <Route path="/frameworks" element={<FrameworksPage />} />
+              {/* Reads are open to every role; result recording is checked again by the server. */}
+              <Route path="/compliance/gaps" element={<GapsRegisterPage />} />
+              <Route path="/compliance/assessments/:id" element={<AssessmentChecklistPage />} />
+              <Route path="/compliance/requirements/:id" element={<RequirementDetailPage />} />
               <Route path="/controls/mapping" element={<MappingMatrixPage />} />
               <Route path="/controls/:id" element={<ControlDetailPage />} />
               {/* The server also refuses these writes for other roles (@PreAuthorize). */}

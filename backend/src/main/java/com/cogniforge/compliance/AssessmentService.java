@@ -6,6 +6,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -14,7 +17,15 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @Service
 public class AssessmentService {
 
-    public record ChecklistItemView(long id, long requirementId, String clauseRef, String result) {}
+    public record ChecklistItemView(long id, long requirementId, String clauseRef, String title,
+                                    String result, int evidenceCount) {}
+    public record AssessmentSummary(long id, String title, String frameworkCode, String frameworkName,
+                                    String createdByName, OffsetDateTime createdAt,
+                                    int totalItems, int assessedItems, int failedItems) {}
+    public record GapRegisterRow(long id, String description, String status, OffsetDateTime createdAt,
+                                 long requirementId, String clauseRef, String requirementTitle,
+                                 long assessmentId, String assessmentTitle,
+                                 Long actionId, String actionStatus) {}
     public record AssessmentView(long id, String title, long frameworkId) {}
     public record GapView(long id, long checklistItemId, String description, String status) {}
 
@@ -45,7 +56,12 @@ public class AssessmentService {
     public List<ChecklistItemView> checklist(long assessmentId) {
         requireAssessment(assessmentId);
         return jdbc.query("""
-                select ci.id, ci.requirement_id, r.clause_ref, coalesce(ci.result, 'NOT_ASSESSED') as result
+                select ci.id, ci.requirement_id, r.clause_ref, r.title,
+                       coalesce(ci.result, 'NOT_ASSESSED') as result,
+                       (select count(*) from evidence e
+                        join control_requirement cr on cr.control_id = e.control_id
+                        join controls c on c.id = cr.control_id and c.deleted_at is null
+                        where cr.requirement_id = r.id) as evidence_count
                 from checklist_items ci
                 join requirements r on r.id = ci.requirement_id
                 where ci.assessment_id = ?
@@ -53,7 +69,8 @@ public class AssessmentService {
                 """,
                 (rs, n) -> new ChecklistItemView(
                         rs.getLong("id"), rs.getLong("requirement_id"),
-                        rs.getString("clause_ref"), rs.getString("result")),
+                        rs.getString("clause_ref"), rs.getString("title"),
+                        rs.getString("result"), rs.getInt("evidence_count")),
                 assessmentId);
     }
 
@@ -92,6 +109,68 @@ public class AssessmentService {
                 "select id, checklist_item_id, description, status from compliance_gaps where status = 'OPEN' order by id",
                 (rs, n) -> new GapView(rs.getLong("id"), rs.getLong("checklist_item_id"),
                         rs.getString("description"), rs.getString("status")));
+    }
+
+    private static final String SUMMARY_SQL = """
+            select a.id, a.title, f.code as framework_code, f.name as framework_name,
+                   u.full_name as created_by_name, a.created_at,
+                   count(ci.id) as total_items,
+                   count(ci.result) as assessed_items,
+                   count(ci.id) filter (where ci.result = 'FAIL') as failed_items
+            from assessments a
+            join frameworks f on f.id = a.framework_id
+            join users u on u.id = a.created_by
+            left join checklist_items ci on ci.assessment_id = a.id
+            """;
+
+    private static final String SUMMARY_GROUP = " group by a.id, f.code, f.name, u.full_name ";
+
+    private static AssessmentSummary mapSummary(ResultSet rs) throws SQLException {
+        return new AssessmentSummary(
+                rs.getLong("id"), rs.getString("title"),
+                rs.getString("framework_code"), rs.getString("framework_name"),
+                rs.getString("created_by_name"), rs.getObject("created_at", OffsetDateTime.class),
+                rs.getInt("total_items"), rs.getInt("assessed_items"), rs.getInt("failed_items"));
+    }
+
+    // Newest first, with progress counts for the Compliance overview.
+    public List<AssessmentSummary> list() {
+        return jdbc.query(SUMMARY_SQL + SUMMARY_GROUP + "order by a.created_at desc, a.id desc",
+                (rs, n) -> mapSummary(rs));
+    }
+
+    public AssessmentSummary get(long id) {
+        List<AssessmentSummary> rows = jdbc.query(
+                SUMMARY_SQL + "where a.id = ?" + SUMMARY_GROUP, (rs, n) -> mapSummary(rs), id);
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(NOT_FOUND, "Assessment not found");
+        }
+        return rows.get(0);
+    }
+
+    // Every gap (open first) with its requirement, assessment and latest corrective action.
+    public List<GapRegisterRow> gapRegister() {
+        return jdbc.query("""
+                select g.id, g.description, g.status, g.created_at,
+                       r.id as requirement_id, r.clause_ref, r.title as requirement_title,
+                       a.id as assessment_id, a.title as assessment_title,
+                       ca.id as action_id, ca.status as action_status
+                from compliance_gaps g
+                join checklist_items ci on ci.id = g.checklist_item_id
+                join requirements r on r.id = ci.requirement_id
+                join assessments a on a.id = ci.assessment_id
+                left join lateral (
+                    select id, status from corrective_actions
+                    where gap_id = g.id order by created_at desc, id desc limit 1
+                ) ca on true
+                order by case when g.status = 'OPEN' then 0 else 1 end, g.id desc
+                """,
+                (rs, n) -> new GapRegisterRow(
+                        rs.getLong("id"), rs.getString("description"), rs.getString("status"),
+                        rs.getObject("created_at", OffsetDateTime.class),
+                        rs.getLong("requirement_id"), rs.getString("clause_ref"), rs.getString("requirement_title"),
+                        rs.getLong("assessment_id"), rs.getString("assessment_title"),
+                        (Long) rs.getObject("action_id"), rs.getString("action_status")));
     }
 
     private void requireAssessment(long assessmentId) {

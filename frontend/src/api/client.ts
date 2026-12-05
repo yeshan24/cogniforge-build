@@ -18,6 +18,7 @@ export interface LoginResponse {
 }
 
 export interface Framework {
+  id: number;
   code: string;
   name: string;
   version: string;

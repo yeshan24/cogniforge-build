@@ -10,9 +10,22 @@ interface StatCardProps {
   tone?: StatusTone;
   /** 0-100. Shows a progress bar under the value when given. */
   progress?: number;
+  /** 'accent' shows a coloured bar beside a large value with the label under it (Gaps register). */
+  variant?: 'default' | 'accent';
 }
 
-export default function StatCard({ label, value, hint, icon, tone = 'info', progress }: StatCardProps) {
+export default function StatCard({ label, value, hint, icon, tone = 'info', progress, variant = 'default' }: StatCardProps) {
+  if (variant === 'accent') {
+    return (
+      <div className="ui-card ui-stat ui-stat-accent">
+        <span className={`ui-stat-accent-bar ui-tone-${tone}`} aria-hidden="true" />
+        <div>
+          <div className="ui-stat-value">{value}</div>
+          <span className="ui-stat-label">{label}</span>
+        </div>
+      </div>
+    );
+  }
   const percent = progress === undefined ? undefined : Math.max(0, Math.min(100, progress));
   return (
     <div className="ui-card ui-stat">
