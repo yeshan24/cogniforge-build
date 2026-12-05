@@ -23,6 +23,17 @@ public final class AuthDtos {
     // Returned to the administrator once. They share the link privately.
     public record InvitationResponse(String email, String invitationToken, Instant expiresAt) {}
 
+    // Admin list row. Never carries password or invitation token hashes.
+    public record AdminUserView(long id, String email, String fullName, String role,
+                                String status, Instant createdAt, Instant invitationExpiresAt,
+                                boolean canActivate) {
+        static AdminUserView of(User u) {
+            return new AdminUserView(u.getId(), u.getEmail(), u.getFullName(), u.getRole().getName(),
+                    u.getStatus().name(), u.getCreatedAt(), u.getInvitationExpiresAt(),
+                    u.getStatus() == UserStatus.DISABLED && u.getPasswordHash() != null);
+        }
+    }
+
     public record ActivateRequest(
             @NotBlank String token,
             @NotBlank @Size(min = 12, max = 128) String password) {}

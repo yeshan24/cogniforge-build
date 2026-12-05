@@ -1,8 +1,10 @@
 package com.cogniforge.auth;
 
+import com.cogniforge.auth.AuthDtos.AdminUserView;
 import com.cogniforge.auth.AuthDtos.CreateUserRequest;
 import com.cogniforge.auth.AuthDtos.InvitationResponse;
 import com.cogniforge.auth.AuthDtos.LoginResponse;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 
 import static org.springframework.http.HttpStatus.*;
@@ -97,6 +100,39 @@ public class AuthService {
         user.setStatus(UserStatus.ACTIVE);
         user.setInvitationTokenHash(null);   // single use
         user.setInvitationExpiresAt(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminUserView> listUsers() {
+        return users.findAll(Sort.by("fullName")).stream().map(AdminUserView::of).toList();
+    }
+
+    @Transactional
+    public AdminUserView deactivate(long id, String actingEmail) {
+        User user = users.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
+        if (user.getEmail().equalsIgnoreCase(actingEmail)) {
+            throw new ResponseStatusException(CONFLICT, "You cannot deactivate your own account");
+        }
+        if (user.getStatus() == UserStatus.DISABLED) {
+            throw new ResponseStatusException(CONFLICT, "User is already inactive");
+        }
+        user.setStatus(UserStatus.DISABLED);
+        user.setInvitationTokenHash(null);   // an open invitation stops working too
+        user.setInvitationExpiresAt(null);
+        return AdminUserView.of(user);
+    }
+
+    @Transactional
+    public AdminUserView reactivate(long id) {
+        User user = users.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
+        if (user.getStatus() != UserStatus.DISABLED) {
+            throw new ResponseStatusException(CONFLICT, "Only inactive users can be activated");
+        }
+        if (user.getPasswordHash() == null) {
+            throw new ResponseStatusException(CONFLICT, "User never accepted the invitation; invite them again");
+        }
+        user.setStatus(UserStatus.ACTIVE);
+        return AdminUserView.of(user);
     }
 
     private String newToken() {

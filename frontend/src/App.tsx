@@ -28,6 +28,7 @@ import ApprovalQueuePage from './pages/policies/ApprovalQueuePage';
 import PoliciesPage from './pages/policies/PoliciesPage';
 import PolicyDetailPage from './pages/policies/PolicyDetailPage';
 import PolicyFormPage from './pages/policies/PolicyFormPage';
+import UsersPage from './pages/users/UsersPage';
 
 // Built screens. Every other sidebar item shows ComingSoonPage until it is built.
 const PAGES: Record<string, ReactElement> = {
@@ -37,6 +38,8 @@ const PAGES: Record<string, ReactElement> = {
   '/policies': <PoliciesPage />,
   '/evidence': <EvidencePage />,
   '/actions': <ActionsPage />,
+  // Guarded by USER_ADMINS (navigation.tsx), the same rule as /api/admin/** on the server.
+  '/users': <UsersPage />,
 };
 
 export default function App() {

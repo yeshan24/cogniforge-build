@@ -21,6 +21,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER = "Bearer ";
     private final JwtService jwtService;
+    private final UserRepository users;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -29,12 +30,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(BEARER)) {
             try {
                 Claims claims = jwtService.parse(header.substring(BEARER.length()));
-                String role = claims.get("role", String.class);
-                var auth = new UsernamePasswordAuthenticationToken(
-                        claims.getSubject(),
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + role)));
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                // A deactivated user loses access at once, and a role change applies at once:
+                // status and role come from the database, not from the token.
+                User user = users.findByEmailIgnoreCase(claims.getSubject())
+                        .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                        .orElse(null);
+                if (user == null) {
+                    SecurityContextHolder.clearContext();
+                } else {
+                    var auth = new UsernamePasswordAuthenticationToken(
+                            user.getEmail(),
+                            null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().getName())));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
             } catch (JwtException | IllegalArgumentException e) {
                 // Invalid token: stay anonymous. The security chain returns 401 if the endpoint needs auth.
                 SecurityContextHolder.clearContext();

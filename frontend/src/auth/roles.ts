@@ -58,3 +58,6 @@ export const EVIDENCE_REVIEWERS: Role[] = ['INTERNAL_ASSESSOR', 'SECURITY_MANAGE
 export function canReviewEvidence(role: Role | null): boolean {
   return role !== null && EVIDENCE_REVIEWERS.includes(role);
 }
+
+// Must match the /api/admin/** rule in SecurityConfig on the server (list, invite, activate, deactivate).
+export const USER_ADMINS: Role[] = ['IT_ADMINISTRATOR'];
