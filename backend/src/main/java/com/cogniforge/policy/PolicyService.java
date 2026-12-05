@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,12 +21,20 @@ public class PolicyService {
                                 String status, String ownerName, LocalDate expiry) {}
 
     public record VersionView(long id, String version, String status, String changeNote, String author,
-                              LocalDate effectiveDate, LocalDate expiryDate, String reviewComment) {}
+                              LocalDate effectiveDate, LocalDate expiryDate, String reviewComment,
+                              String reviewer, OffsetDateTime reviewedAt, String fileName) {}
 
-    public record PolicyDetail(long id, String title, String category, String owner,
+    // status is the display status of the latest version, as in the list.
+    public record PolicyDetail(long id, String title, String category, String owner, String status,
                                List<VersionView> versions, List<String> controls) {}
 
-    public record QueueItem(long versionId, String title, String version, String submittedBy, int waitingDays) {}
+    public record QueueItem(long versionId, long policyId, String title, String version, String submittedBy,
+                            int waitingDays, String changeNote, String status, String reviewer,
+                            String reviewComment) {}
+
+    // Fields of a new policy. version, changeNote, fileName and ownerId are optional.
+    public record NewPolicy(String title, String category, LocalDate effectiveDate, LocalDate expiryDate,
+                            String version, String changeNote, String fileName, Long ownerId) {}
 
     public record Counts(int draft, int inReview, int approved, int expiring) {}
 
@@ -60,24 +69,33 @@ public class PolicyService {
     }
 
     @Transactional
-    public long create(String title, String category, LocalDate effective, LocalDate expiry, long userId) {
-        checkDates(effective, expiry);
-        Integer n = jdbc.queryForObject("select count(*) from policies where title = ?", Integer.class, title);
+    public long create(NewPolicy p, long userId) {
+        checkDates(p.effectiveDate(), p.expiryDate());
+        Integer n = jdbc.queryForObject("select count(*) from policies where title = ?", Integer.class, p.title());
         if (n != null && n > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A policy with this title already exists");
         }
+        long ownerId = userId;
+        if (p.ownerId() != null) {
+            Integer u = jdbc.queryForObject("select count(*) from users where id = ?", Integer.class, p.ownerId());
+            if (u == null || u == 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown owner");
+            }
+            ownerId = p.ownerId();
+        }
         Long id = jdbc.queryForObject(
                 "insert into policies (title, category, owner_id) values (?, ?, ?) returning id",
-                Long.class, title, category, userId);
+                Long.class, p.title(), p.category(), ownerId);
         jdbc.update("insert into policy_versions (policy_id, version_label, change_note, author_id, " +
-                        "effective_date, expiry_date) values (?, '1.0', 'Initial draft', ?, ?, ?)",
-                id, userId, effective, expiry);
+                        "effective_date, expiry_date, file_name) values (?, ?, ?, ?, ?, ?, ?)",
+                id, orDefault(p.version(), "1.0"), orDefault(p.changeNote(), "Initial draft"), userId,
+                p.effectiveDate(), p.expiryDate(), blankToNull(p.fileName()));
         return id == null ? 0 : id;
     }
 
     @Transactional
     public long addVersion(long policyId, String version, String changeNote,
-                           LocalDate effective, LocalDate expiry, long userId) {
+                           LocalDate effective, LocalDate expiry, String fileName, long userId) {
         ensurePolicy(policyId);
         checkDates(effective, expiry);
         Integer open = jdbc.queryForObject(
@@ -94,8 +112,8 @@ public class PolicyService {
         }
         Long id = jdbc.queryForObject(
                 "insert into policy_versions (policy_id, version_label, change_note, author_id, " +
-                "effective_date, expiry_date) values (?, ?, ?, ?, ?, ?) returning id",
-                Long.class, policyId, version, changeNote, userId, effective, expiry);
+                "effective_date, expiry_date, file_name) values (?, ?, ?, ?, ?, ?, ?) returning id",
+                Long.class, policyId, version, changeNote, userId, effective, expiry, blankToNull(fileName));
         return id == null ? 0 : id;
     }
 
@@ -199,34 +217,71 @@ public class PolicyService {
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Policy not found");
         }
+        LocalDate today = LocalDate.now();
         List<VersionView> versions = jdbc.query(
                 "select v.id, v.version_label, v.status, v.change_note, a.full_name as author, " +
-                "v.effective_date, v.expiry_date, v.review_comment " +
+                "v.effective_date, v.expiry_date, v.review_comment, r.full_name as reviewer, " +
+                "v.reviewed_at, v.file_name " +
                 "from policy_versions v join users a on a.id = v.author_id " +
+                "left join users r on r.id = v.reviewer_id " +
                 "where v.policy_id = ? order by v.id desc",
-                (rs, i) -> new VersionView(rs.getLong("id"), rs.getString("version_label"),
-                        rs.getString("status"), rs.getString("change_note"), rs.getString("author"),
-                        rs.getObject("effective_date", LocalDate.class),
-                        rs.getObject("expiry_date", LocalDate.class),
-                        rs.getString("review_comment")),
+                (rs, i) -> {
+                    LocalDate expiry = rs.getObject("expiry_date", LocalDate.class);
+                    return new VersionView(rs.getLong("id"), rs.getString("version_label"),
+                            displayStatus(rs.getString("status"), expiry, today),
+                            rs.getString("change_note"), rs.getString("author"),
+                            rs.getObject("effective_date", LocalDate.class), expiry,
+                            rs.getString("review_comment"), rs.getString("reviewer"),
+                            rs.getObject("reviewed_at", OffsetDateTime.class), rs.getString("file_name"));
+                },
                 policyId);
         List<String> controls = jdbc.queryForList(
                 "select c.code from policy_control pc join controls c on c.id = pc.control_id " +
                 "where pc.policy_id = ? order by c.code", String.class, policyId);
         Map<String, Object> row = rows.get(0);
+        String status = versions.isEmpty() ? null : versions.get(0).status();
         return new PolicyDetail(policyId, (String) row.get("title"), (String) row.get("category"),
-                (String) row.get("full_name"), versions, controls);
+                (String) row.get("full_name"), status, versions, controls);
     }
 
+    private static final String QUEUE_SELECT =
+            "select v.id, v.policy_id, p.title, v.version_label, u.full_name as submitted_by, " +
+            "coalesce(current_date - v.submitted_at::date, 0) as waiting, v.change_note, v.status, " +
+            "r.full_name as reviewer, v.review_comment " +
+            "from policy_versions v join policies p on p.id = v.policy_id " +
+            "join users u on u.id = v.author_id left join users r on r.id = v.reviewer_id ";
+
+    private List<QueueItem> queue(String where, Object... args) {
+        return jdbc.query(QUEUE_SELECT + where,
+                (rs, i) -> new QueueItem(rs.getLong("id"), rs.getLong("policy_id"), rs.getString("title"),
+                        rs.getString("version_label"), rs.getString("submitted_by"), rs.getInt("waiting"),
+                        rs.getString("change_note"), rs.getString("status"), rs.getString("reviewer"),
+                        rs.getString("review_comment")),
+                args);
+    }
+
+    // Versions waiting for review, oldest first.
     public List<QueueItem> approvals() {
-        return jdbc.query(
-                "select v.id, p.title, v.version_label, u.full_name as submitted_by, " +
-                "(current_date - v.submitted_at::date) as waiting " +
-                "from policy_versions v join policies p on p.id = v.policy_id " +
-                "join users u on u.id = v.author_id " +
-                "where v.status = 'IN_REVIEW' order by v.submitted_at",
-                (rs, i) -> new QueueItem(rs.getLong("id"), rs.getString("title"),
-                        rs.getString("version_label"), rs.getString("submitted_by"), rs.getInt("waiting")));
+        return queue("where v.status = 'IN_REVIEW' order by v.submitted_at");
+    }
+
+    // Versions this reviewer approved (including ones published or superseded since).
+    public List<QueueItem> reviewedBy(long reviewerId) {
+        return queue("where v.reviewer_id = ? and v.status in ('APPROVED', 'PUBLISHED', 'SUPERSEDED') " +
+                "order by v.reviewed_at desc", reviewerId);
+    }
+
+    // Versions sent back to the author.
+    public List<QueueItem> changesRequested() {
+        return queue("where v.status = 'CHANGES_REQUESTED' order by v.reviewed_at desc");
+    }
+
+    private static String orDefault(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private void ensurePolicy(long policyId) {

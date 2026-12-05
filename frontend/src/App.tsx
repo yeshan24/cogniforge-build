@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { AuthProvider } from './auth/AuthContext';
-import { ACTION_WRITERS, CONTROL_WRITERS } from './auth/roles';
+import { ACTION_WRITERS, CONTROL_WRITERS, POLICY_WRITERS } from './auth/roles';
 import RequireAuth from './auth/RequireAuth';
 import Layout from './components/Layout';
 import { NAV_ITEMS } from './components/navigation';
@@ -17,6 +17,10 @@ import ControlDetailPage from './pages/controls/ControlDetailPage';
 import ControlFormPage from './pages/controls/ControlFormPage';
 import ControlLibraryPage from './pages/controls/ControlLibraryPage';
 import MappingMatrixPage from './pages/controls/MappingMatrixPage';
+import ApprovalQueuePage from './pages/policies/ApprovalQueuePage';
+import PoliciesPage from './pages/policies/PoliciesPage';
+import PolicyDetailPage from './pages/policies/PolicyDetailPage';
+import PolicyFormPage from './pages/policies/PolicyFormPage';
 
 // Built screens. Every other sidebar item shows ComingSoonPage until it is built.
 const PAGES: Record<string, ReactElement> = {
@@ -24,6 +28,7 @@ const PAGES: Record<string, ReactElement> = {
   // Compliance currently opens the frameworks list.
   '/compliance': <Navigate to="/frameworks" replace />,
   '/controls': <ControlLibraryPage />,
+  '/policies': <PoliciesPage />,
   '/actions': <ActionsPage />,
 };
 
@@ -51,6 +56,12 @@ export default function App() {
               <Route element={<RequireAuth allowedRoles={CONTROL_WRITERS} />}>
                 <Route path="/controls/new" element={<ControlFormPage />} />
                 <Route path="/controls/:id/edit" element={<ControlFormPage />} />
+              </Route>
+              <Route path="/policies/approvals" element={<ApprovalQueuePage />} />
+              <Route path="/policies/:id" element={<PolicyDetailPage />} />
+              <Route element={<RequireAuth allowedRoles={POLICY_WRITERS} />}>
+                <Route path="/policies/new" element={<PolicyFormPage />} />
+                <Route path="/policies/:id/versions/new" element={<PolicyFormPage />} />
               </Route>
               <Route path="/actions/:id" element={<ActionDetailPage />} />
               <Route element={<RequireAuth allowedRoles={ACTION_WRITERS} />}>

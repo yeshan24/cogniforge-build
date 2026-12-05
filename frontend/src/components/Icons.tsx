@@ -164,3 +164,39 @@ export function EditIcon({ size }: { size?: number }) {
     </Icon>
   );
 }
+
+export function UploadIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M12 15V4M7 9l5-5 5 5" />
+      <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+    </Icon>
+  );
+}
+
+export function DownloadIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M12 4v11M7 10l5 5 5-5" />
+      <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+    </Icon>
+  );
+}
+
+export function SendIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M21 3L10 14" />
+      <path d="M21 3l-7 18-4-7-7-4 18-7z" />
+    </Icon>
+  );
+}
+
+export function ClockIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icon>
+  );
+}

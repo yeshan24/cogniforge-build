@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -209,5 +210,93 @@ class PolicyApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"controlIds\":[999999999]}"))
                 .andExpect(status().isBadRequest());
+    }
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void createAcceptsVersionChangeNoteFileNameAndOwner() throws Exception {
+        Long managerId = jdbc.queryForObject("select id from users where email = ?", Long.class, MANAGER);
+        String body = "{\"title\":\"" + PREFIX + "Upload\",\"category\":\"Operations\"," +
+                "\"effectiveDate\":\"2026-01-01\",\"expiryDate\":\"2027-01-01\",\"version\":\"2.0\"," +
+                "\"changeNote\":\"Updated escalation matrix\",\"fileName\":\"plan.pdf\",\"ownerId\":" + managerId + "}";
+        String json = mvc.perform(post("/api/policies").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = mapper.readTree(json).get("id").asLong();
+
+        mvc.perform(get("/api/policies/" + id))
+                .andExpect(jsonPath("$.owner").value("Manager"))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.versions[0].version").value("2.0"))
+                .andExpect(jsonPath("$.versions[0].changeNote").value("Updated escalation matrix"))
+                .andExpect(jsonPath("$.versions[0].fileName").value("plan.pdf"));
+    }
+
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void createWithUnknownOwnerIsRefused() throws Exception {
+        String body = "{\"title\":\"" + PREFIX + "Owner\",\"category\":\"Access\"," +
+                "\"effectiveDate\":\"2026-01-01\",\"expiryDate\":\"2027-01-01\",\"ownerId\":999999999}";
+        mvc.perform(post("/api/policies").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void newVersionStoresFileName() throws Exception {
+        long policyId = createPolicy("NewVer");
+        long first = latestVersion(policyId);
+        jdbc.update("update policy_versions set status = 'PUBLISHED' where id = ?", first);
+        mvc.perform(post("/api/policies/" + policyId + "/versions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":\"1.1\",\"changeNote\":\"Annual review\"," +
+                                "\"effectiveDate\":\"2026-02-01\",\"expiryDate\":\"2027-02-01\",\"fileName\":\"v11.docx\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/policies/" + policyId))
+                .andExpect(jsonPath("$.versions[0].version").value("1.1"))
+                .andExpect(jsonPath("$.versions[0].fileName").value("v11.docx"));
+    }
+
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void approvalViewsListApprovedByMeAndRejected() throws Exception {
+        long approvedPolicy = createPolicy("ViewA");
+        long approvedVersion = latestVersion(approvedPolicy);
+        long rejectedPolicy = createPolicy("ViewR");
+        long rejectedVersion = latestVersion(rejectedPolicy);
+        mvc.perform(post("/api/policies/versions/" + approvedVersion + "/submit")).andExpect(status().isOk());
+        mvc.perform(post("/api/policies/versions/" + rejectedVersion + "/submit")).andExpect(status().isOk());
+
+        mvc.perform(get("/api/policies/approvals"))
+                .andExpect(jsonPath("$[?(@.versionId == " + approvedVersion + ")].changeNote").value("Initial draft"))
+                .andExpect(jsonPath("$[?(@.versionId == " + approvedVersion + ")].policyId").value((int) approvedPolicy));
+
+        mvc.perform(post("/api/policies/versions/" + approvedVersion + "/review")
+                        .with(user(MANAGER).roles("SECURITY_MANAGER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/policies/versions/" + rejectedVersion + "/review")
+                        .with(user(MANAGER).roles("SECURITY_MANAGER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REQUEST_CHANGES\",\"comment\":\"Add scope\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/policies/approvals?view=approved").with(user(MANAGER).roles("SECURITY_MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].versionId", hasItem((int) approvedVersion)))
+                .andExpect(jsonPath("$[*].versionId", not(hasItem((int) rejectedVersion))));
+        mvc.perform(get("/api/policies/approvals?view=rejected"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.versionId == " + rejectedVersion + ")].reviewComment").value("Add scope"))
+                .andExpect(jsonPath("$[?(@.versionId == " + rejectedVersion + ")].reviewer").value("Manager"));
+        mvc.perform(get("/api/policies/" + approvedPolicy))
+                .andExpect(jsonPath("$.versions[0].reviewer").value("Manager"))
+                .andExpect(jsonPath("$.versions[0].reviewedAt").isNotEmpty());
+    }
+
+    @Test
+    @WithMockUser(username = OFFICER, roles = "SECURITY_OFFICER")
+    void unknownApprovalViewIsRefused() throws Exception {
+        mvc.perform(get("/api/policies/approvals?view=everything")).andExpect(status().isBadRequest());
     }
 }

@@ -731,3 +731,41 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 0.75rem; }
 .act-timeline-done::before { background: var(--color-success) !important; }
 .act-timeline-overdue::before { background: var(--color-danger) !important; }
 @media (max-width: 1100px) { .act-board { grid-template-columns: minmax(0, 1fr); } }
+
+/* Policies & Docs */
+.pol-title { font-weight: 600; color: var(--color-text); }
+.pol-expiry-soon { font-weight: 600; color: var(--color-warning); }
+.pol-expiry-expired { font-weight: 600; color: var(--color-danger); }
+.pol-alert { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: var(--color-warning-bg); font-size: 13px; color: var(--color-warning); }
+.pol-alert-danger { background: var(--color-danger-bg); color: var(--color-danger); }
+.ctl-detail-side .pol-alert { margin-bottom: 0; align-items: flex-start; }
+.pol-workflow-card { margin-bottom: 24px; }
+.pol-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pol-step { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--color-text-muted); }
+.pol-step + .pol-step::before { content: ''; width: 36px; height: 2px; background: var(--color-border); }
+.pol-step-done + .pol-step::before { background: var(--color-success); }
+.pol-step-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 99px; background: var(--color-surface-muted); font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+.pol-step-done .pol-step-mark { background: var(--color-success); color: var(--color-white); }
+.pol-step-current { font-weight: 600; color: var(--color-text); }
+.pol-step-current .pol-step-mark { background: var(--color-primary); color: var(--color-white); }
+.pol-doc-title { margin: 0 0 6px; font-size: 20px; font-weight: 700; color: var(--color-text); }
+.pol-doc-meta { margin: 0 0 16px; font-size: 13px; color: var(--color-text-faint); }
+.pol-file { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: var(--color-surface-muted); font-size: 13.5px; color: var(--color-text); }
+.pol-review-note { display: block; margin: 8px 0 0; font-size: 12.5px; color: var(--color-warning); }
+.pol-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.pol-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--color-white); font-size: 12px; color: var(--color-text-muted); text-decoration: none; }
+.pol-tag-active { border-color: transparent; background: var(--color-primary-softer); color: var(--color-primary); font-weight: 500; }
+.pol-tag-remove { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.pol-add-control { width: 100%; margin-top: 12px; }
+.pol-drop { position: relative; display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding: 16px; border: 1px dashed var(--color-primary); border-radius: 12px; background: var(--color-primary-softer); cursor: pointer; }
+.pol-drop-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--color-white); color: var(--color-primary); }
+.pol-drop-text { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--color-text-muted); }
+.pol-drop-text strong { font-size: 14px; color: var(--color-text); }
+.pol-drop-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pol-panel-heading { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
+.pol-changes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pol-changes li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--color-text); }
+.pol-changes svg { flex: none; color: var(--color-success); }
+.ctl-divider-top { padding-top: 14px; border-top: 1px solid var(--color-border); }
+.pol-comment { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 9px; font: inherit; font-size: 13.5px; resize: vertical; }
+.pol-review-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
