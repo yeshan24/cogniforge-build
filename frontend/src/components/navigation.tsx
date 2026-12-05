@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Role } from '../api/client';
+import { USER_ADMINS } from '../auth/roles';
 import {
   ChartIcon,
   DashIcon,
@@ -58,7 +59,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/users',
         icon: <UsersIcon />,
         crumbs: ['Users & Access'],
-        allowedRoles: ['IT_ADMINISTRATOR'],
+        allowedRoles: USER_ADMINS,
       },
     ],
   },

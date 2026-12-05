@@ -978,3 +978,46 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 0.75rem; }
   .dash-readiness { grid-column: 1 / -1; grid-row: auto; }
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Users & Access ---------- */
+.usr-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.usr-main { min-width: 0; }
+.usr-main .error { margin-bottom: 12px; }
+.usr-user { display: inline-flex; align-items: center; gap: 12px; }
+.usr-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; border-radius: 99px; background: var(--color-avatar);
+  font-size: 12px; font-weight: 700; color: var(--color-text);
+}
+.usr-user-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.usr-name { font-size: 13.5px; font-weight: 600; color: var(--color-text); }
+.usr-email { font-size: 12px; font-weight: 400; color: var(--color-text-faint); }
+.usr-role { background: var(--color-primary-softer); color: var(--color-primary); white-space: nowrap; }
+.usr-nowrap { white-space: nowrap; }
+.usr-action { padding: 6px 10px; font-size: 12.5px; }
+
+.usr-roles { padding: 20px; }
+.usr-roles-title { margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); font-size: 15px; font-weight: 600; color: var(--color-text); }
+.usr-role-list { margin: 0; padding: 0; list-style: none; }
+.usr-role-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; }
+.usr-role-list li + li { border-top: 1px solid var(--color-border); }
+.usr-role-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.usr-role-name { font-size: 13.5px; font-weight: 600; color: var(--color-text); }
+.usr-role-summary { font-size: 12px; color: var(--color-text-faint); }
+.usr-roles-note {
+  display: flex; align-items: center; gap: 10px; margin: 6px 0 0; padding: 10px 14px;
+  border-radius: 8px; background: var(--color-primary-softer); font-size: 12px; line-height: 1.4; color: var(--color-primary);
+}
+.usr-roles-note svg { flex: none; }
+
+.usr-modal-text { margin: 0 0 14px; font-size: 13.5px; color: var(--color-text-muted); }
+.usr-link { display: flex; gap: 8px; margin-bottom: 12px; }
+.usr-link input {
+  flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 9px;
+  background: var(--color-surface-muted); font: inherit; font-size: 12.5px; color: var(--color-text);
+}
+.usr-warning { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; color: var(--color-warning); }
+
+@media (max-width: 1100px) {
+  .usr-layout { grid-template-columns: minmax(0, 1fr); }
+}
