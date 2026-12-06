@@ -6,3 +6,16 @@
 /frontend/                                       @CogniForge-Team25/auth-team
 /infra/                                          @CogniForge-Team25/controls-team
 /.github/                                        @CogniForge-Team25/controls-team
+
+# Readiness modules (owner: Yeshan)
+/backend/src/main/java/com/cogniforge/compliance/   @yeshan24
+/backend/src/main/java/com/cogniforge/dashboard/    @yeshan24
+/backend/src/main/java/com/cogniforge/controls/Framework*.java  @yeshan24
+/frontend/src/pages/compliance/                     @yeshan24 @CogniForge-Team25/auth-team
+/frontend/src/pages/frameworks/                     @yeshan24 @CogniForge-Team25/auth-team
+/frontend/src/pages/DashboardPage.tsx               @yeshan24 @CogniForge-Team25/auth-team
+
+# Security-sensitive paths (two owners). Later lines win, so these come last.
+/backend/src/main/java/com/cogniforge/auth/         @yeshan24 @Jalindu-TA @CogniForge-Team25/auth-team
+/backend/src/main/resources/application*.yml        @yeshan24 @Jalindu-TA
+/backend/src/main/resources/db/migration/           @yeshan24 @Jalindu-TA
