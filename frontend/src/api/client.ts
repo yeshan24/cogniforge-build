@@ -38,7 +38,8 @@ export interface CreateUserResponse {
   expiresAt: string;
 }
 
-// The token lives only in this variable (memory). It is lost on page refresh.
+// The access token lives only in this variable (memory). After a page reload the session is
+// restored through refreshSession(), which uses the HttpOnly refresh cookie the script cannot read.
 let accessToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
 
@@ -83,13 +84,48 @@ interface RequestOptions {
   body?: unknown;
 }
 
-async function send(path: string, options: RequestOptions): Promise<Response> {
+let refreshing: Promise<LoginResponse | null> | null = null;
+
+/**
+ * Swaps the refresh cookie for a new access token. Concurrent callers share one request: the
+ * server rotates the cookie on every use and treats a second use of the old one as theft.
+ */
+export function refreshSession(): Promise<LoginResponse | null> {
+  refreshing ??= send('/api/auth/refresh', { method: 'POST' }, false)
+    .then((response) => response.json() as Promise<LoginResponse>)
+    .then((session) => {
+      accessToken = session.accessToken;
+      return session;
+    })
+    .catch(() => {
+      accessToken = null;
+      return null;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+/** Revokes the refresh cookie on the server. Errors are ignored: the local session ends anyway. */
+export async function endSession(): Promise<void> {
+  accessToken = null;
+  try {
+    await send('/api/auth/logout', { method: 'POST' }, false);
+  } catch {
+    // Offline or already signed out.
+  }
+}
+
+async function send(path: string, options: RequestOptions, retry = true): Promise<Response> {
   const headers: Record<string, string> = {};
   const isForm = options.body instanceof FormData;
   if (options.body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json';
   }
   const sentToken = accessToken;
+  // Only /api/auth needs cookies: the refresh cookie is scoped to that path.
+  const isAuthPath = path.startsWith('/api/auth/');
   if (sentToken) {
     headers['Authorization'] = `Bearer ${sentToken}`;
   }
@@ -99,6 +135,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     response = await fetch(`${API_URL}${path}`, {
       method: options.method ?? 'GET',
       headers,
+      credentials: isAuthPath ? 'include' : 'same-origin',
       body: isForm ? (options.body as FormData) : options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch {
@@ -106,9 +143,14 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   }
 
   if (!response.ok) {
-    // A 401 on a request that carried a token means the session is no longer valid.
-    if (response.status === 401 && sentToken && onUnauthorized) {
-      onUnauthorized();
+    // A 401 on a request that carried a token means the access token expired or the session ended.
+    // Try one silent refresh; if that fails too, sign the user out.
+    if (response.status === 401 && sentToken) {
+      // If another request already refreshed meanwhile, just retry with the new token.
+      if (retry && (accessToken !== sentToken || (await refreshSession()))) {
+        return send(path, options, false);
+      }
+      onUnauthorized?.();
     }
     let message = `Request failed (${response.status})`;
     try {

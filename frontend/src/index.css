@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
@@ -1103,3 +1102,6 @@ body { overflow-x: clip; }
   .rpt-ring { justify-self: center; }
   .rpt-format { flex: 1 1 0; }
 }
+
+/* Shown on page load while the session is restored from the refresh cookie. */
+.session-restoring { min-height: 100vh; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--color-text-muted); }

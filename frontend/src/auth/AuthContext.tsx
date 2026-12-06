@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { apiFetch, setAccessToken, setOnUnauthorized } from '../api/client';
+import { apiFetch, endSession, refreshSession, setAccessToken, setOnUnauthorized } from '../api/client';
 import type { LoginResponse, Role } from '../api/client';
 
 interface AuthContextValue {
@@ -17,12 +17,19 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role | null>(null);
   const [fullName, setFullName] = useState<string | null>(null);
+  // True until the first refresh attempt on page load has finished.
+  const [restoring, setRestoring] = useState(true);
 
-  const logout = useCallback(() => {
+  const clearLocal = useCallback(() => {
     setAccessToken(null);
     setRole(null);
     setFullName(null);
   }, []);
+
+  const logout = useCallback(() => {
+    clearLocal();
+    void endSession();
+  }, [clearLocal]);
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await apiFetch<LoginResponse>('/api/auth/login', {
@@ -34,18 +41,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setFullName(result.fullName);
   }, []);
 
-  // If the server rejects our token (for example it expired), sign the user out.
+  // On page load, restore the session from the refresh cookie. Without one, the login page shows.
   useEffect(() => {
-    setOnUnauthorized(logout);
+    let active = true;
+    refreshSession().then((session) => {
+      if (!active) return;
+      if (session) {
+        setRole(session.role);
+        setFullName(session.fullName);
+      }
+      setRestoring(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // If the session can no longer be refreshed, sign the user out locally.
+  useEffect(() => {
+    setOnUnauthorized(clearLocal);
     return () => setOnUnauthorized(null);
-  }, [logout]);
+  }, [clearLocal]);
 
   const value = useMemo<AuthContextValue>(
     () => ({ role, fullName, isAuthenticated: role !== null, login, logout }),
     [role, fullName, login, logout],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {restoring ? (
+        <div className="session-restoring" role="status" aria-live="polite">
+          Loading your session...
+        </div>
+      ) : (
+        children
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
