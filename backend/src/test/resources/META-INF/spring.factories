@@ -1,2 +1,4 @@
 org.springframework.context.ApplicationContextInitializer=\
 com.cogniforge.support.TestDatabaseGuard
+org.springframework.test.context.TestExecutionListener=\
+com.cogniforge.support.AuditTrailCleanup

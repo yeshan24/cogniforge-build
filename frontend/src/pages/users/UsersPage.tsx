@@ -21,6 +21,7 @@ import LoadMore from '../../components/LoadMore';
 import { usePagedList } from '../../components/usePagedList';
 import StatusBadge from '../../components/StatusBadge';
 import InviteUserModal from './InviteUserModal';
+import UsersTabs from './UsersTabs';
 
 const STATUSES: UserStatus[] = ['ACTIVE', 'INVITED', 'DISABLED'];
 
@@ -132,6 +133,7 @@ export default function UsersPage() {
           </Button>
         }
       />
+      <UsersTabs />
 
       <div className="usr-layout">
         <div className="usr-main">

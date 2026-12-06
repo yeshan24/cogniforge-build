@@ -1,5 +1,8 @@
 package com.cogniforge.actions;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.common.Paging;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,7 +63,10 @@ public class ActionService {
 
     private final JdbcTemplate jdbc;
 
-    public ActionService(JdbcTemplate jdbc) {
+    private final AuditService audit;
+
+    public ActionService(JdbcTemplate jdbc, AuditService audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
     }
 
@@ -89,6 +95,7 @@ public class ActionService {
                 "insert into corrective_actions (gap_id, title, description, assignee_id, due_date, created_by) " +
                 "values (?, ?, ?, ?, ?, ?) returning id",
                 Long.class, gapId, title, description, assigneeId, dueDate, createdBy);
+        audit.record(AuditEventType.ACTION_CREATED, "action", id, title);
         return id == null ? 0 : id;
     }
 
@@ -157,5 +164,8 @@ public class ActionService {
         } else {
             jdbc.update("update corrective_actions set status = ? where id = ?", newStatus, id);
         }
+        audit.record(AuditEventType.ACTION_STATUS_CHANGED, "action", id,
+                jdbc.queryForObject("select title from corrective_actions where id = ?", String.class, id)
+                        + " · " + current + " → " + newStatus);
     }
 }

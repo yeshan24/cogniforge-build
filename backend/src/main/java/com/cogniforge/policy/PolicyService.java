@@ -1,5 +1,8 @@
 package com.cogniforge.policy;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.common.Paging;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,7 +48,10 @@ public class PolicyService {
 
     private final JdbcTemplate jdbc;
 
-    public PolicyService(JdbcTemplate jdbc) {
+    private final AuditService audit;
+
+    public PolicyService(JdbcTemplate jdbc, AuditService audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
     }
 
@@ -125,6 +131,7 @@ public class PolicyService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only a draft can be submitted");
         }
         jdbc.update("update policy_versions set status = 'IN_REVIEW', submitted_at = now() where id = ?", versionId);
+        audit.record(AuditEventType.POLICY_SUBMITTED, "policy_version", versionId, versionLabel(versionId));
     }
 
     @Transactional
@@ -146,6 +153,8 @@ public class PolicyService {
         jdbc.update("update policy_versions set status = ?, reviewer_id = ?, review_comment = ?, " +
                         "reviewed_at = now() where id = ?",
                 approve ? "APPROVED" : "CHANGES_REQUESTED", reviewerId, comment, versionId);
+        audit.record(AuditEventType.POLICY_REVIEWED, "policy_version", versionId,
+                versionLabel(versionId) + " · " + (approve ? "approved" : "changes requested"));
     }
 
     @Transactional
@@ -157,6 +166,7 @@ public class PolicyService {
         jdbc.update("update policy_versions set status = 'SUPERSEDED' where policy_id = ? and status = 'PUBLISHED'",
                 v.policyId());
         jdbc.update("update policy_versions set status = 'PUBLISHED' where id = ?", versionId);
+        audit.record(AuditEventType.POLICY_PUBLISHED, "policy_version", versionId, versionLabel(versionId));
     }
 
     // Replace the set of controls linked to a policy.
@@ -175,6 +185,15 @@ public class PolicyService {
         for (Long id : unique) {
             jdbc.update("insert into policy_control (policy_id, control_id) values (?, ?)", policyId, id);
         }
+        audit.record(AuditEventType.MAPPING_SAVED, "policy", policyId,
+                jdbc.queryForObject("select title from policies where id = ?", String.class, policyId)
+                        + " · " + unique.size() + " linked control(s)");
+    }
+
+    // "Information Security Policy v3.0", for audit details.
+    private String versionLabel(long versionId) {
+        return jdbc.queryForObject("select p.title || ' v' || v.version_label from policy_versions v " +
+                "join policies p on p.id = v.policy_id where v.id = ?", String.class, versionId);
     }
 
     public List<PolicySummary> list(Paging page) {

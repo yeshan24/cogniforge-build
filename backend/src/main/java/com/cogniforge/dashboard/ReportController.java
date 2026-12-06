@@ -1,5 +1,8 @@
 package com.cogniforge.dashboard;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,7 +24,10 @@ public class ReportController {
 
     private final ReportService service;
 
-    public ReportController(ReportService service) {
+    private final AuditService audit;
+
+    public ReportController(ReportService service, AuditService audit) {
+        this.audit = audit;
         this.service = service;
     }
 
@@ -38,6 +44,9 @@ public class ReportController {
         }
         LocalDate end = to == null ? LocalDate.now() : to;
         LocalDate start = from == null ? end.minusDays(DEFAULT_DAYS) : from;
-        return service.build(reportType, framework, start, end);
+        ReportService.Report report = service.build(reportType, framework, start, end);
+        audit.record(AuditEventType.REPORT_GENERATED, "report", reportType.name(),
+                reportType.name() + " · " + framework + " · " + start + " to " + end);
+        return report;
     }
 }

@@ -1,5 +1,8 @@
 package com.cogniforge.controls;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.controls.CsvReader.MalformedCsvException;
 import com.cogniforge.controls.CsvReader.Row;
 import org.springframework.dao.DuplicateKeyException;
@@ -55,7 +58,10 @@ public class FrameworkService {
 
     private final JdbcTemplate jdbc;
 
-    public FrameworkService(JdbcTemplate jdbc) {
+    private final AuditService audit;
+
+    public FrameworkService(JdbcTemplate jdbc, AuditService audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
     }
 
@@ -118,6 +124,7 @@ public class FrameworkService {
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(CONFLICT, "A framework with code " + code + " already exists.");
         }
+        audit.record(AuditEventType.FRAMEWORK_CREATED, "framework", code, code + " " + name);
         return get(code);
     }
 
@@ -129,6 +136,7 @@ public class FrameworkService {
         String description = optional(input.description(), "Description", 1000);
         jdbc.update("update frameworks set name = ?, version = ?, description = ?, updated_at = now() where id = ?",
                 name, version, description, id);
+        audit.record(AuditEventType.FRAMEWORK_EDITED, "framework", code, code + " " + name);
         return get(code);
     }
 
@@ -136,6 +144,7 @@ public class FrameworkService {
     public void archive(String code) {
         long id = editableId(code);
         jdbc.update("update frameworks set archived_at = now(), updated_at = now() where id = ?", id);
+        audit.record(AuditEventType.FRAMEWORK_ARCHIVED, "framework", code.toUpperCase(Locale.ROOT), code.toUpperCase(Locale.ROOT));
     }
 
     @Transactional
@@ -148,6 +157,8 @@ public class FrameworkService {
             throw new ResponseStatusException(CONFLICT, "Requirement " + row.clauseRef() + " already exists.");
         }
         insert(frameworkId, List.of(row));
+        audit.record(AuditEventType.FRAMEWORK_EDITED, "framework", code.toUpperCase(Locale.ROOT),
+                code.toUpperCase(Locale.ROOT) + " · requirement " + row.clauseRef() + " added");
         return listRequirements(code).stream().filter(r -> r.clauseRef().equals(row.clauseRef())).findFirst()
                 .orElseThrow();
     }
@@ -217,6 +228,8 @@ public class FrameworkService {
                     (more > 0 ? " And " + more + " more problem" + (more == 1 ? "." : "s.") : ""));
         }
         insert(frameworkId, valid);
+        audit.record(AuditEventType.FRAMEWORK_IMPORTED, "framework", code.toUpperCase(Locale.ROOT),
+                code.toUpperCase(Locale.ROOT) + " · " + valid.size() + " requirement(s) imported from CSV");
         return valid.size();
     }
 

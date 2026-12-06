@@ -1,5 +1,9 @@
 package com.cogniforge.auth;
 
+import com.cogniforge.audit.AuditEvent.Outcome;
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+import com.cogniforge.audit.AuditService.Actor;
 import com.cogniforge.common.OffsetPage;
 import com.cogniforge.common.Paging;
 import com.cogniforge.auth.AuthDtos.AdminUserView;
@@ -39,11 +43,14 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
     private final RefreshTokenStore refreshTokens;
+    private final AuditService audit;
     private final SecureRandom random = new SecureRandom();
     private final String dummyHash;
 
     public AuthService(UserRepository users, RoleRepository roles,
-                       PasswordEncoder encoder, JwtService jwtService, RefreshTokenStore refreshTokens) {
+                       PasswordEncoder encoder, JwtService jwtService, RefreshTokenStore refreshTokens,
+                       AuditService audit) {
+        this.audit = audit;
         this.users = users;
         this.roles = roles;
         this.encoder = encoder;
@@ -69,7 +76,21 @@ public class AuthService {
         }
         Instant now = Instant.now();
         refreshTokens.deleteExpiredForUser(user.getId(), now);
-        return newSession(user, UUID.randomUUID(), now);
+        Session session = newSession(user, UUID.randomUUID(), now);
+        audit.record(actorOf(user), AuditEventType.LOGIN_SUCCEEDED,
+                "user", user.getId(), Outcome.SUCCESS, null);
+        return session;
+    }
+
+    /**
+     * Records a failed sign-in. Called outside the login transaction, which rolls back. The email
+     * is kept only when it names an existing account; whatever else was typed is never stored.
+     */
+    public void recordLoginFailure(String email, String reason) {
+        User user = email == null ? null : users.findByEmailIgnoreCase(email.trim()).orElse(null);
+        audit.record(Actor.NONE, AuditEventType.LOGIN_FAILED, user == null ? null : "user",
+                user == null ? null : user.getId(), Outcome.FAILURE,
+                (user == null ? "Unknown account" : user.getEmail()) + " · " + reason);
     }
 
     /**
@@ -99,7 +120,8 @@ public class AuthService {
     @Transactional
     public void logout(String rawToken) {
         if (rawToken != null && !rawToken.isBlank()) {
-            refreshTokens.revokeFamilyOf(sha256(rawToken));
+            refreshTokens.revokeFamilyOf(sha256(rawToken)).ifPresent(userId -> audit.record(
+                    audit.actorById(userId), AuditEventType.LOGOUT, "user", userId, Outcome.SUCCESS, null));
         }
     }
 
@@ -130,6 +152,8 @@ public class AuthService {
         user.setInvitationTokenHash(sha256(token));
         user.setInvitationExpiresAt(expiresAt);
         users.save(user);
+        audit.record(AuditEventType.USER_INVITED, "user", user.getId(), user.getFullName() + " as " + role.getName());
+        audit.record(AuditEventType.ROLE_ASSIGNED, "user", user.getId(), user.getFullName() + " → " + role.getName());
 
         return new InvitationResponse(email, token, expiresAt);
     }
@@ -150,6 +174,8 @@ public class AuthService {
         user.setStatus(UserStatus.ACTIVE);
         user.setInvitationTokenHash(null);   // single use
         user.setInvitationExpiresAt(null);
+        audit.record(actorOf(user), AuditEventType.USER_ACTIVATED, "user",
+                user.getId(), Outcome.SUCCESS, user.getFullName() + " · invitation accepted");
     }
 
     @Transactional(readOnly = true)
@@ -170,6 +196,7 @@ public class AuthService {
         user.setInvitationTokenHash(null);   // an open invitation stops working too
         user.setInvitationExpiresAt(null);
         refreshTokens.revokeAllForUser(user.getId());   // signed-in sessions end at the next refresh
+        audit.record(AuditEventType.USER_DEACTIVATED, "user", user.getId(), user.getFullName());
         return AdminUserView.of(user);
     }
 
@@ -183,7 +210,12 @@ public class AuthService {
             throw new ResponseStatusException(CONFLICT, "User never accepted the invitation; invite them again");
         }
         user.setStatus(UserStatus.ACTIVE);
+        audit.record(AuditEventType.USER_ACTIVATED, "user", user.getId(), user.getFullName() + " · reactivated");
         return AdminUserView.of(user);
+    }
+
+    private static Actor actorOf(User user) {
+        return new Actor(user.getId(), user.getRole().getName(), user.getFullName(), user.getEmail());
     }
 
     private String newToken() {

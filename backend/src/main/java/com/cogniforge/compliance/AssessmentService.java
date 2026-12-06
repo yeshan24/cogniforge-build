@@ -1,5 +1,8 @@
 package com.cogniforge.compliance;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.common.Paging;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,7 +35,10 @@ public class AssessmentService {
 
     private final JdbcTemplate jdbc;
 
-    public AssessmentService(JdbcTemplate jdbc) {
+    private final AuditService audit;
+
+    public AssessmentService(JdbcTemplate jdbc, AuditService audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
     }
 
@@ -54,6 +60,7 @@ public class AssessmentService {
                 "insert into checklist_items (assessment_id, requirement_id) " +
                 "select ?, id from requirements where framework_id = ?",
                 id, frameworkId);
+        audit.record(AuditEventType.ASSESSMENT_CREATED, "assessment", id, title);
         return id;
     }
 
@@ -91,6 +98,10 @@ public class AssessmentService {
         if (rows == 0) {
             throw new ResponseStatusException(NOT_FOUND, "Checklist item not found in this assessment");
         }
+        audit.record(AuditEventType.ASSESSMENT_RESULT_RECORDED, "checklist_item", checklistItemId,
+                jdbc.queryForObject("select a.title || ' · ' || r.clause_ref from checklist_items ci " +
+                        "join assessments a on a.id = ci.assessment_id join requirements r on r.id = ci.requirement_id " +
+                        "where ci.id = ?", String.class, checklistItemId) + " → " + result);
 
         if ("FAIL".equals(result)) {
             try {
