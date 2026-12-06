@@ -43,3 +43,15 @@ app:
     # Uploaded evidence files. Keep this outside the source tree.
     storage-dir: ${EVIDENCE_STORAGE_DIR:${user.home}/cogniforge/evidence-files}
     max-file-size: 25MB
+
+management:
+  endpoints:
+    web:
+      # Only the health summary is served over HTTP; no links page at /actuator.
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

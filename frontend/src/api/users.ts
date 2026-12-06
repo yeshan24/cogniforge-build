@@ -42,7 +42,7 @@ export const ROLE_SUMMARIES: Record<Role, string> = {
   SECURITY_OFFICER: 'Controls, evidence, actions',
   INTERNAL_ASSESSOR: 'Assessments & findings',
   IT_ADMINISTRATOR: 'Users & system settings',
-  EXECUTIVE_REVIEWER: 'Read-only dashboards',
+  EXECUTIVE_REVIEWER: 'Reviews & approves policies; reads dashboards & reports',
 };
 
 export function isInviteExpired(user: AdminUser): boolean {

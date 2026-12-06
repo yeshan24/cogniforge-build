@@ -1,0 +1,125 @@
+# Authorization matrix: the HTTP status every caller must get from every REST endpoint.
+# Checked by com.cogniforge.AuthorizationMatrixTest, which discovers the endpoints from Spring's
+# request mappings. An endpoint without a row here fails the build, and so does a row whose
+# endpoint no longer exists.
+#
+# This table records the intended rules, not whatever the code happens to do. If the test fails
+# because an endpoint answers differently, fix the controller or SecurityConfig unless the design
+# really changed. The role rules match frontend/src/auth/roles.ts.
+#
+# access  PUBLIC = no sign-in needed (listed in SecurityConfig.permitAll)
+#         AUTH   = signed-in users only; anonymous callers must get 401
+#         ABSENT = must not be mapped at all: anonymous gets 401, signed-in roles get 404
+# Columns: access, method, path (as mapped, ?param for a params condition), then the status for
+#   anon  SM = SECURITY_MANAGER  SO = SECURITY_OFFICER  ITA = IT_ADMINISTRATOR
+#         CO = COMPLIANCE_OFFICER  IA = INTERNAL_ASSESSOR  ER = EXECUTIVE_REVIEWER
+# A success status in a column means the call is allowed; the test sends valid input, so a 400
+# cannot hide a 403.
+#
+# access  method  path                                                   anon  SM   SO   ITA  CO   IA   ER
+
+# Sign-in and invitations (public)
+PUBLIC  POST    /api/auth/login                                          200   200  200  200  200  200  200
+PUBLIC  POST    /api/auth/refresh                                        200   200  200  200  200  200  200
+PUBLIC  POST    /api/auth/activate                                       204   204  204  204  204  204  204
+# Public on purpose: it only revokes the session named by the refresh cookie, which is
+# SameSite=Strict, and must work after the access token has expired (see SecurityConfig).
+PUBLIC  POST    /api/auth/logout                                         204   204  204  204  204  204  204
+
+# Actuator: only the health summary is exposed, without details (management.* in application.yml).
+PUBLIC  GET     /actuator/health                                         200   200  200  200  200  200  200
+# Health component paths stay mapped but show nothing, since show-details is never.
+AUTH    GET     /actuator/health/**                                      401   404  404  404  404  404  404
+ABSENT  GET     /actuator                                                401   404  404  404  404  404  404
+ABSENT  GET     /actuator/info                                           401   404  404  404  404  404  404
+ABSENT  GET     /actuator/env                                            401   404  404  404  404  404  404
+ABSENT  GET     /actuator/beans                                          401   404  404  404  404  404  404
+ABSENT  GET     /actuator/configprops                                    401   404  404  404  404  404  404
+ABSENT  GET     /actuator/mappings                                       401   404  404  404  404  404  404
+ABSENT  GET     /actuator/metrics                                        401   404  404  404  404  404  404
+ABSENT  GET     /actuator/loggers                                        401   404  404  404  404  404  404
+ABSENT  GET     /actuator/heapdump                                       401   404  404  404  404  404  404
+ABSENT  GET     /actuator/threaddump                                     401   404  404  404  404  404  404
+ABSENT  POST    /actuator/shutdown                                       401   404  404  404  404  404  404
+
+# Own account: every signed-in role
+AUTH    GET     /api/auth/me                                             401   200  200  200  200  200  200
+AUTH    PUT     /api/auth/me                                             401   200  200  200  200  200  200
+AUTH    PUT     /api/auth/password                                       401   204  204  204  204  204  204
+AUTH    GET     /api/auth/sessions                                       401   200  200  200  200  200  200
+AUTH    DELETE  /api/auth/sessions/{id}                                  401   204  204  204  204  204  204
+AUTH    POST    /api/auth/logout-all                                     401   204  204  204  204  204  204
+AUTH    GET     /api/users                                               401   200  200  200  200  200  200
+
+# User administration: IT_ADMINISTRATOR only (USER_ADMINS)
+AUTH    GET     /api/admin/users                                         401   403  403  200  403  403  403
+AUTH    POST    /api/admin/users                                         401   403  403  201  403  403  403
+AUTH    POST    /api/admin/users/{id}/deactivate                         401   403  403  200  403  403  403
+AUTH    POST    /api/admin/users/{id}/activate                           401   403  403  200  403  403  403
+
+# Frameworks and requirements: read by all; custom frameworks written by FRAMEWORK_WRITERS (SM, SO, IA)
+AUTH    GET     /api/frameworks                                          401   200  200  200  200  200  200
+AUTH    GET     /api/frameworks/{code}                                   401   200  200  200  200  200  200
+AUTH    GET     /api/frameworks/{code}/requirements                      401   200  200  200  200  200  200
+AUTH    POST    /api/frameworks                                          401   201  201  403  403  201  403
+AUTH    PUT     /api/frameworks/{code}                                   401   200  200  403  403  200  403
+AUTH    POST    /api/frameworks/{code}/archive                           401   204  204  403  403  204  403
+AUTH    POST    /api/frameworks/{code}/requirements                      401   201  201  403  403  201  403
+AUTH    POST    /api/frameworks/{code}/requirements/import               401   200  200  403  403  200  403
+AUTH    GET     /api/requirements                                        401   200  200  200  200  200  200
+AUTH    GET     /api/requirements/{id}                                   401   200  200  200  200  200  200
+
+# Controls: read by all; written by CONTROL_WRITERS (SM, SO)
+AUTH    GET     /api/controls                                            401   200  200  200  200  200  200
+AUTH    GET     /api/controls/next-code                                  401   200  200  200  200  200  200
+AUTH    GET     /api/controls/mappings                                   401   200  200  200  200  200  200
+AUTH    GET     /api/controls/{id}                                       401   200  200  200  200  200  200
+AUTH    POST    /api/controls                                            401   201  201  403  403  403  403
+AUTH    PUT     /api/controls/{id}                                       401   200  200  403  403  403  403
+AUTH    DELETE  /api/controls/{id}                                       401   204  204  403  403  403  403
+AUTH    GET     /api/controls/{controlId}/links                          401   200  200  200  200  200  200
+AUTH    PUT     /api/controls/{controlId}/policies                       401   200  200  403  403  403  403
+AUTH    GET     /api/controls/{controlId}/requirements                   401   200  200  200  200  200  200
+AUTH    PUT     /api/controls/{controlId}/requirements                   401   200  200  403  403  403  403
+
+# Assessments and gaps: read by all; run by ASSESSMENT_WRITERS (SM, SO, IA)
+AUTH    GET     /api/assessments                                         401   200  200  200  200  200  200
+AUTH    GET     /api/assessments/{id}                                    401   200  200  200  200  200  200
+AUTH    GET     /api/assessments/{id}/checklist                          401   200  200  200  200  200  200
+AUTH    GET     /api/assessments/gaps                                    401   200  200  200  200  200  200
+AUTH    GET     /api/assessments/gaps/open                               401   200  200  200  200  200  200
+AUTH    POST    /api/assessments                                         401   201  201  403  403  201  403
+AUTH    PUT     /api/assessments/{assessmentId}/checklist/{itemId}       401   200  200  403  403  200  403
+
+# Corrective actions: read by all; written by ACTION_WRITERS (SM, SO)
+AUTH    GET     /api/actions                                             401   200  200  200  200  200  200
+AUTH    GET     /api/actions?gapId                                       401   200  200  200  200  200  200
+AUTH    GET     /api/actions/{id}                                        401   200  200  200  200  200  200
+AUTH    POST    /api/actions                                             401   201  201  403  403  403  403
+AUTH    PUT     /api/actions/{id}/status                                 401   200  200  403  403  403  403
+
+# Evidence: read by all; written by EVIDENCE_WRITERS (SM, SO); reviewed by EVIDENCE_REVIEWERS (IA, SM)
+AUTH    GET     /api/evidence                                            401   200  200  200  200  200  200
+AUTH    GET     /api/evidence/{id}                                       401   200  200  200  200  200  200
+AUTH    GET     /api/evidence/{id}/file                                  401   200  200  200  200  200  200
+AUTH    GET     /api/evidence/control/{controlId}                        401   200  200  200  200  200  200
+AUTH    GET     /api/evidence/supported-count                            401   200  200  200  200  200  200
+AUTH    POST    /api/evidence                                            401   201  201  403  403  403  403
+AUTH    POST    /api/evidence/{id}/file                                  401   200  200  403  403  403  403
+AUTH    PUT     /api/evidence/{id}/review                                401   200  403  403  403  200  403
+
+# Policies: read by all; written by POLICY_WRITERS (SM, SO); reviewed and published by POLICY_REVIEWERS (SM, ER)
+AUTH    GET     /api/policies                                            401   200  200  200  200  200  200
+AUTH    GET     /api/policies/summary                                    401   200  200  200  200  200  200
+AUTH    GET     /api/policies/approvals                                  401   200  200  200  200  200  200
+AUTH    GET     /api/policies/{id}                                       401   200  200  200  200  200  200
+AUTH    POST    /api/policies                                            401   201  201  403  403  403  403
+AUTH    POST    /api/policies/{id}/versions                              401   201  201  403  403  403  403
+AUTH    POST    /api/policies/versions/{versionId}/submit                401   200  200  403  403  403  403
+AUTH    PUT     /api/policies/{id}/controls                              401   200  200  403  403  403  403
+AUTH    POST    /api/policies/versions/{versionId}/review                401   200  403  403  403  403  200
+AUTH    POST    /api/policies/versions/{versionId}/publish               401   200  403  403  403  403  200
+
+# Dashboard and reports: every signed-in role
+AUTH    GET     /api/dashboard/readiness/{framework}                     401   200  200  200  200  200  200
+AUTH    GET     /api/reports/{type}                                      401   200  200  200  200  200  200
