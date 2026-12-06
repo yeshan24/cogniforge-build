@@ -12,8 +12,11 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @Service
 public class RequirementService {
 
+    // domainRef/domainName: the group the Compliance screen shows (NIST Function or a custom domain;
+    // both null for ISO, whose domain comes from the clause ref).
     public record RequirementStatusView(long id, String clauseRef, String title,
-                                        int controlCount, int effectiveControls, String status) {}
+                                        int controlCount, int effectiveControls, String status,
+                                        String domainRef, String domainName) {}
     public record MappedControl(long id, String code, String name, String status,
                                 int evidenceApproved, int evidenceTotal) {}
     public record Finding(long checklistItemId, long assessmentId, String assessmentTitle,
@@ -29,6 +32,8 @@ public class RequirementService {
     private static final String STATUS_SQL = """
             select r.id, r.clause_ref, r.title, f.code as framework_code, f.name as framework_name,
                    f.version as framework_version,
+                   coalesce(p.ref, s.ref) as domain_ref,
+                   coalesce(p.name, s.name, r.domain) as domain_name,
                    count(c.id) as control_count,
                    count(c.id) filter (where c.status = 'EFFECTIVE') as effective_count,
                    (select ci.result from checklist_items ci
@@ -41,11 +46,13 @@ public class RequirementService {
                            where ci.requirement_id = r.id and g.status = 'OPEN') as open_gap
             from requirements r
             join frameworks f on f.id = r.framework_id
+            left join framework_sections s on s.id = r.section_id
+            left join framework_sections p on p.id = s.parent_id
             left join control_requirement cr on cr.requirement_id = r.id
             left join controls c on c.id = cr.control_id and c.deleted_at is null
             """;
 
-    private static final String STATUS_GROUP = " group by r.id, f.code, f.name, f.version ";
+    private static final String STATUS_GROUP = " group by r.id, f.code, f.name, f.version, s.ref, s.name, p.ref, p.name ";
 
     private final JdbcTemplate jdbc;
 
@@ -64,14 +71,15 @@ public class RequirementService {
 
     public List<RequirementStatusView> list(String frameworkCode) {
         return jdbc.query(STATUS_SQL + "where f.code = ?" + STATUS_GROUP +
-                        "order by string_to_array(substring(r.clause_ref from 3), '.')::int[]",
+                        "order by r.framework_id, r.sort_order, r.clause_ref",
                 (rs, n) -> {
                     int controls = rs.getInt("control_count");
                     int effective = rs.getInt("effective_count");
                     return new RequirementStatusView(
                             rs.getLong("id"), rs.getString("clause_ref"), rs.getString("title"),
                             controls, effective,
-                            status(rs.getBoolean("open_gap"), rs.getString("latest_result"), controls, effective));
+                            status(rs.getBoolean("open_gap"), rs.getString("latest_result"), controls, effective),
+                            rs.getString("domain_ref"), rs.getString("domain_name"));
                 },
                 frameworkCode);
     }

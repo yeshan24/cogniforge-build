@@ -39,10 +39,13 @@ public class AssessmentService {
     // Creates an assessment with one checklist item per requirement of the framework.
     @Transactional
     public long create(String title, long frameworkId, long createdBy) {
-        Integer exists = jdbc.queryForObject(
-                "select count(*) from frameworks where id = ?", Integer.class, frameworkId);
-        if (exists == null || exists == 0) {
+        List<Boolean> archived = jdbc.queryForList(
+                "select archived_at is not null from frameworks where id = ?", Boolean.class, frameworkId);
+        if (archived.isEmpty()) {
             throw new ResponseStatusException(BAD_REQUEST, "Framework does not exist");
+        }
+        if (archived.get(0)) {
+            throw new ResponseStatusException(BAD_REQUEST, "This framework is archived.");
         }
         Long id = jdbc.queryForObject(
                 "insert into assessments (title, framework_id, created_by) values (?, ?, ?) returning id",
@@ -66,7 +69,7 @@ public class AssessmentService {
                 from checklist_items ci
                 join requirements r on r.id = ci.requirement_id
                 where ci.assessment_id = ?
-                order by string_to_array(substring(r.clause_ref from 3), '.')::int[]
+                order by r.framework_id, r.sort_order, r.clause_ref
                 """,
                 (rs, n) -> new ChecklistItemView(
                         rs.getLong("id"), rs.getLong("requirement_id"),

@@ -45,6 +45,13 @@ export function canWriteAssessments(role: Role | null): boolean {
   return role !== null && ASSESSMENT_WRITERS.includes(role);
 }
 
+// Must match WRITERS in FrameworkController on the server (custom frameworks only).
+export const FRAMEWORK_WRITERS: Role[] = ASSESSMENT_WRITERS;
+
+export function canWriteFrameworks(role: Role | null): boolean {
+  return role !== null && FRAMEWORK_WRITERS.includes(role);
+}
+
 // Must match WRITERS in EvidenceController on the server (submit, upload and replace files).
 export const EVIDENCE_WRITERS: Role[] = ['SECURITY_MANAGER', 'SECURITY_OFFICER'];
 

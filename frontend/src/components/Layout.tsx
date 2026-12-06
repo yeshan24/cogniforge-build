@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { frameworkLabel } from '../api/compliance';
+import { chooseFramework, pickFramework, useActiveFrameworks, useChosenFramework } from '../api/frameworkChoice';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS } from '../auth/roles';
 import { CloseIcon, MenuIcon, ShieldIcon } from './Icons';
@@ -23,6 +25,9 @@ export default function Layout() {
   const [navOpen, setNavOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const crumbs = crumbsFor(location.pathname);
+  const { frameworks } = useActiveFrameworks();
+  const chosen = useChosenFramework();
+  const current = pickFramework(frameworks, chosen);
   usePageTitle(crumbs[crumbs.length - 1]);
 
   // Close the drawer and the account menu when the page changes.
@@ -151,10 +156,23 @@ export default function Layout() {
           </nav>
           <span className="shell-grow" />
 
-          <span className="shell-framework-badge">
-            <span className="shell-dot" />
-            ISO/IEC 27001:2022
-          </span>
+          {frameworks && frameworks.length > 0 && current && (
+            <label className="shell-framework-badge">
+              <span className="shell-dot" aria-hidden="true" />
+              <select
+                aria-label="Framework"
+                value={current}
+                onChange={(event) => chooseFramework(event.target.value)}
+              >
+                {frameworks.map((f) => (
+                  <option key={f.code} value={f.code}>
+                    {frameworkLabel(f)}
+                  </option>
+                ))}
+              </select>
+              <span className="shell-framework-caret" aria-hidden="true" />
+            </label>
+          )}
 
           {role && (
             <div className="shell-menu" ref={menuRef}>

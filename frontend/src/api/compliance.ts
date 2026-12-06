@@ -12,6 +12,22 @@ export interface RequirementStatusRow {
   controlCount: number;
   effectiveControls: number;
   status: RequirementStatus;
+  domainRef: string | null;
+  domainName: string | null;
+}
+
+export interface FrameworkInput {
+  code?: string;
+  name: string;
+  version: string;
+  description: string;
+}
+
+export interface RequirementInput {
+  clauseRef: string;
+  title: string;
+  description: string;
+  domain: string;
 }
 
 export interface AssessmentSummary {
@@ -83,7 +99,19 @@ export interface RequirementDetail {
 }
 
 export const complianceApi = {
-  frameworks: () => api.get<Framework[]>('/api/frameworks'),
+  frameworks: (includeArchived = false) =>
+    api.get<Framework[]>(includeArchived ? '/api/frameworks?includeArchived=true' : '/api/frameworks'),
+  createFramework: (input: FrameworkInput) => api.post<Framework>('/api/frameworks', input),
+  updateFramework: (code: string, input: FrameworkInput) =>
+    api.put<Framework>(`/api/frameworks/${encodeURIComponent(code)}`, input),
+  archiveFramework: (code: string) => api.post<void>(`/api/frameworks/${encodeURIComponent(code)}/archive`),
+  addRequirement: (code: string, input: RequirementInput) =>
+    api.post<Requirement>(`/api/frameworks/${encodeURIComponent(code)}/requirements`, input),
+  importRequirements: (code: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post<{ imported: number }>(`/api/frameworks/${encodeURIComponent(code)}/requirements/import`, form);
+  },
   frameworkRequirements: (code: string) =>
     api.get<Requirement[]>(`/api/frameworks/${encodeURIComponent(code)}/requirements`),
   requirements: (framework: string) =>
@@ -108,9 +136,9 @@ export const REQUIREMENT_STATUS: Record<RequirementStatus, [string, StatusTone]>
   NOT_ASSESSED: ['Not assessed', 'neutral'],
 };
 
-// Short tab label, e.g. "ISO/IEC 27001:2022".
+// Short tab label, e.g. "ISO/IEC 27001:2022" or "NIST CSF 2.0".
 export function frameworkLabel(f: { code: string; version: string }): string {
-  return f.code === 'ISO27001' ? `ISO/IEC 27001:${f.version}` : `${f.code} ${f.version}`;
+  return f.code === 'ISO27001' ? `ISO/IEC 27001:${f.version}` : `${f.code.replace(/_/g, ' ')} ${f.version}`;
 }
 
 // Clause refs look like A.8.5. The domain is the first two parts (A.8).
@@ -123,6 +151,29 @@ export const DOMAIN_NAMES: Record<string, string> = {
 
 export function domainOf(clauseRef: string): string {
   return clauseRef.split('.').slice(0, 2).join('.');
+}
+
+export interface Domain {
+  key: string;
+  /** e.g. "A.5 Organizational", "GV Govern", "Access control". */
+  label: string;
+  /** Name alone, e.g. "Organizational", "Govern". */
+  name: string;
+}
+
+// The group a requirement belongs to: ISO from its clause ref, NIST from its Function, custom from its domain.
+export function requirementDomain(r: { clauseRef: string; domainRef?: string | null; domainName?: string | null }): Domain {
+  if (r.domainRef) {
+    const name = r.domainName ?? '';
+    return { key: r.domainRef, label: `${r.domainRef} ${name}`.trim(), name: name || r.domainRef };
+  }
+  if (r.domainName) return { key: `d:${r.domainName}`, label: r.domainName, name: r.domainName };
+  if (/^A\.\d+\./.test(r.clauseRef)) {
+    const key = domainOf(r.clauseRef);
+    const name = DOMAIN_NAMES[key] ?? key;
+    return { key, label: `${key} ${DOMAIN_NAMES[key] ?? ''}`.trim(), name };
+  }
+  return { key: 'general', label: 'General', name: 'General' };
 }
 
 // Covered counts fully, partial counts half.
