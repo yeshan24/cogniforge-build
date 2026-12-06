@@ -5,18 +5,18 @@ import { ApiError } from '../../api/client';
 import type { Framework } from '../../api/client';
 import { formatDate } from '../../api/actions';
 import {
-  DOMAIN_NAMES,
   REQUIREMENT_STATUS,
   complianceApi,
-  domainOf,
   frameworkLabel,
   percentTone,
   progressPercent,
   readinessPercent,
+  requirementDomain,
 } from '../../api/compliance';
+import { chooseFramework, pickFramework, useChosenFramework } from '../../api/frameworkChoice';
 import type { AssessmentSummary, RequirementStatusRow } from '../../api/compliance';
 import { useAuth } from '../../auth/AuthContext';
-import { canWriteAssessments } from '../../auth/roles';
+import { canWriteAssessments, canWriteFrameworks } from '../../auth/roles';
 import Button from '../../components/Button';
 import DataTable from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
@@ -38,9 +38,10 @@ export default function CompliancePage() {
   const { role } = useAuth();
   const navigate = useNavigate();
   const canRun = canWriteAssessments(role);
+  const canAddFramework = canWriteFrameworks(role);
 
   const [frameworks, setFrameworks] = useState<Framework[]>([]);
-  const [code, setCode] = useState<string | null>(null);
+  const code = pickFramework(frameworks, useChosenFramework());
   const [requirements, setRequirements] = useState<Loaded<RequirementStatusRow[]> | null>(null);
   const [assessments, setAssessments] = useState<Loaded<AssessmentSummary[]> | null>(null);
   const [domain, setDomain] = useState<string | null>(null);
@@ -53,7 +54,6 @@ export default function CompliancePage() {
       .then((rows) => {
         if (cancelled) return;
         setFrameworks(rows);
-        setCode((current) => current ?? rows[0]?.code ?? null);
       })
       .catch((err: unknown) => {
         if (!cancelled) setRequirements({ key: '', data: [], error: errorText(err, 'Could not load frameworks.') });
@@ -92,22 +92,24 @@ export default function CompliancePage() {
   const rows = useMemo(() => currentReqs?.data ?? [], [currentReqs]);
 
   const domains = useMemo(() => {
-    const groups = new Map<string, RequirementStatusRow[]>();
+    const groups = new Map<string, { label: string; items: RequirementStatusRow[] }>();
     for (const r of rows) {
-      const key = domainOf(r.clauseRef);
-      groups.set(key, [...(groups.get(key) ?? []), r]);
+      const { key, label } = requirementDomain(r);
+      const group = groups.get(key) ?? { label, items: [] };
+      group.items.push(r);
+      groups.set(key, group);
     }
-    return [...groups.entries()].map(([key, items]) => ({ key, items, percent: readinessPercent(items) }));
+    return [...groups.entries()].map(([key, g]) => ({ key, label: g.label, items: g.items, percent: readinessPercent(g.items) }));
   }, [rows]);
 
   // One domain is always selected, as in the design; the first one until the user picks another.
   const activeDomain = domains.some((d) => d.key === domain) ? domain : (domains[0]?.key ?? null);
-  const visible = activeDomain ? rows.filter((r) => domainOf(r.clauseRef) === activeDomain) : rows;
+  const visible = activeDomain ? rows.filter((r) => requirementDomain(r).key === activeDomain) : rows;
   const frameworkAssessments = (assessments?.data ?? []).filter((a) => !code || a.frameworkCode === code);
   const inProgress = frameworkAssessments.find((a) => a.assessedItems < a.totalItems) ?? null;
 
   const requirementColumns: Column<RequirementStatusRow>[] = [
-    { key: 'id', header: 'ID', width: '96px', render: (r) => r.clauseRef },
+    { key: 'id', header: 'ID', width: '110px', render: (r) => r.clauseRef },
     { key: 'title', header: 'Requirement', render: (r) => <span className="cmp-cell-text">{r.title}</span> },
     { key: 'controls', header: 'Controls', width: '96px', render: (r) => r.controlCount },
     {
@@ -174,13 +176,18 @@ export default function CompliancePage() {
             aria-selected={f.code === code}
             className={f.code === code ? 'cmp-tab active' : 'cmp-tab'}
             onClick={() => {
-              setCode(f.code);
+              chooseFramework(f.code);
               setDomain(null);
             }}
           >
             {frameworkLabel(f)}
           </button>
         ))}
+        {canAddFramework && (
+          <button type="button" className="cmp-tab" onClick={() => navigate('/frameworks?add=1')}>
+            + Add framework
+          </button>
+        )}
       </div>
 
       <div className="cmp-overview">
@@ -196,9 +203,7 @@ export default function CompliancePage() {
               onClick={() => setDomain(d.key)}
             >
               <span className="cmp-domain-head">
-                <span className="cmp-domain-name">
-                  {d.key} {DOMAIN_NAMES[d.key] ?? ''}
-                </span>
+                <span className="cmp-domain-name">{d.label}</span>
                 <span className="cmp-domain-pct">{d.percent}%</span>
               </span>
               <span className="ui-progress">

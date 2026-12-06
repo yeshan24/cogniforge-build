@@ -41,6 +41,8 @@ public class ReportService {
     private static final String FRAMEWORK_GAPS =
             "from compliance_gaps g join checklist_items ci on ci.id = g.checklist_item_id " +
             "join assessments a on a.id = ci.assessment_id join requirements r on r.id = ci.requirement_id " +
+            "left join framework_sections s on s.id = r.section_id " +
+            "left join framework_sections p on p.id = s.parent_id " +
             "where a.framework_id = ? ";
 
     private static final List<String> CONTROL_STATUSES = List.of("PLANNED", "EFFECTIVE", "NEEDS_REVIEW", "INEFFECTIVE");
@@ -87,10 +89,11 @@ public class ReportService {
         ReadinessService.Readiness r = readiness.forFramework(code);
         List<RequirementService.RequirementStatusView> reqs = requirements.list(code);
 
-        // Domain = first two parts of the clause ref (A.8.5 -> A.8). Covered counts 1, partial 0.5.
+        // Domain: see domainOf. Covered counts 1, partial 0.5.
         Map<String, long[]> domains = new LinkedHashMap<>();
         for (var req : reqs) {
-            long[] c = domains.computeIfAbsent(domainOf(req.clauseRef()), k -> new long[5]);
+            long[] c = domains.computeIfAbsent(domainOf(req.clauseRef(), req.domainRef(), req.domainName()),
+                    k -> new long[5]);
             c[0]++;
             switch (req.status()) {
                 case "COVERED" -> c[1]++;
@@ -173,14 +176,16 @@ public class ReportService {
     private Report gaps(String code, long fw, LocalDate from, LocalDate to, Period p) {
         // Per domain: open gaps, resolved gaps, open gaps without an action, open actions, overdue actions.
         Map<String, long[]> domains = new LinkedHashMap<>();
-        jdbc.query("select r.clause_ref, g.status, " +
+        jdbc.query("select r.clause_ref, coalesce(p.ref, s.ref) as domain_ref, " +
+                        "coalesce(p.name, s.name, r.domain) as domain_name, g.status, " +
                         "not exists (select 1 from corrective_actions ca where ca.gap_id = g.id) as no_action, " +
                         "(select count(*) from corrective_actions ca where ca.gap_id = g.id and ca.status <> 'DONE') as open_actions, " +
                         "(select count(*) from corrective_actions ca where ca.gap_id = g.id and ca.status <> 'DONE' " +
                         "and ca.due_date < current_date) as overdue " +
                         FRAMEWORK_GAPS,
                 rs -> {
-                    long[] c = domains.computeIfAbsent(domainOf(rs.getString("clause_ref")), k -> new long[5]);
+                    long[] c = domains.computeIfAbsent(domainOf(rs.getString("clause_ref"),
+                            rs.getString("domain_ref"), rs.getString("domain_name")), k -> new long[5]);
                     boolean open = "OPEN".equals(rs.getString("status"));
                     c[open ? 0 : 1]++;
                     if (open && rs.getBoolean("no_action")) c[2]++;
@@ -281,7 +286,12 @@ public class ReportService {
         return counts.values().stream().mapToLong(Long::longValue).sum();
     }
 
-    static String domainOf(String clauseRef) {
+    // ISO: first two parts of the clause ref (A.8.5 -> A.8), which the client names.
+    // NIST: its Function, e.g. "Govern (GV)". Custom: its domain, or "General".
+    static String domainOf(String clauseRef, String domainRef, String domainName) {
+        if (domainRef != null) return domainName == null ? domainRef : domainName + " (" + domainRef + ")";
+        if (domainName != null) return domainName;
+        if (!clauseRef.matches("A\\.\\d+(\\..*)?")) return "General";
         String[] parts = clauseRef.split("\\.");
         return parts.length < 2 ? clauseRef : parts[0] + "." + parts[1];
     }

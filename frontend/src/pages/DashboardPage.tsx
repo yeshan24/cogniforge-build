@@ -5,7 +5,8 @@ import { ApiError, api } from '../api/client';
 import type { Framework } from '../api/client';
 import { actionsApi, gapCode } from '../api/actions';
 import type { Action } from '../api/actions';
-import { DOMAIN_NAMES, complianceApi, domainOf, frameworkLabel, readinessPercent } from '../api/compliance';
+import { complianceApi, frameworkLabel, readinessPercent, requirementDomain } from '../api/compliance';
+import { chooseFramework, pickFramework, useChosenFramework } from '../api/frameworkChoice';
 import type { GapRow, RequirementStatusRow } from '../api/compliance';
 import { controlsApi, initialsOf, linkStatus } from '../api/controls';
 import type { Control } from '../api/controls';
@@ -87,7 +88,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
 
   const [frameworks, setFrameworks] = useState<Source<Framework[]>>(EMPTY);
-  const [code, setCode] = useState<string | null>(null);
+  const code = pickFramework(frameworks.data, useChosenFramework());
   const [byFramework, setByFramework] = useState<FrameworkData | null>(null);
   const [shared, setShared] = useState<SharedData | null>(null);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
@@ -97,7 +98,6 @@ export default function DashboardPage() {
     settle(complianceApi.frameworks(), 'Could not load frameworks.').then((result) => {
       if (cancelled) return;
       setFrameworks(result);
-      setCode((current) => current ?? result.data?.[0]?.code ?? null);
     });
     Promise.all([
       settle(controlsApi.list(), 'Could not load controls.'),
@@ -132,6 +132,8 @@ export default function DashboardPage() {
   const current = byFramework && byFramework.code === code ? byFramework : null;
   const framework = frameworks.data?.find((f) => f.code === code) ?? null;
   const label = framework ? frameworkLabel(framework) : 'framework';
+  const themeTitle = !code || code === 'ISO27001' ? 'Readiness by Annex A theme'
+    : code === 'NIST_CSF' ? 'Readiness by CSF Function' : 'Readiness by domain';
 
   // Gaps and actions are kept to the selected framework through its requirements.
   const requirements = current?.requirements.data ?? null;
@@ -149,12 +151,18 @@ export default function DashboardPage() {
 
   const domains = useMemo(() => {
     if (!requirements) return [];
-    const groups = new Map<string, RequirementStatusRow[]>();
+    const groups = new Map<string, { title: string; items: RequirementStatusRow[] }>();
     for (const r of requirements) {
-      const key = domainOf(r.clauseRef);
-      groups.set(key, [...(groups.get(key) ?? []), r]);
+      const d = requirementDomain(r);
+      // ISO: "Organizational controls (A.5)"; NIST: "Govern (GV)"; custom: the domain name.
+      const title = /^A\.\d+$/.test(d.key)
+        ? `${d.name} controls (${d.key})`
+        : r.domainRef ? `${d.name} (${d.key})` : d.name;
+      const group = groups.get(d.key) ?? { title, items: [] };
+      group.items.push(r);
+      groups.set(d.key, group);
     }
-    return [...groups.entries()].map(([key, items]) => ({ key, percent: readinessPercent(items) }));
+    return [...groups.entries()].map(([key, g]) => ({ key, title: g.title, percent: readinessPercent(g.items) }));
   }, [requirements]);
 
   const assigneeByGap = useMemo(() => {
@@ -209,7 +217,7 @@ export default function DashboardPage() {
       ['Controls effective', `${countControls('EFFECTIVE')} / ${controls?.length ?? 0}`],
       ['Open compliance gaps', openGaps?.length ?? ''],
       ['Overdue actions', overdue],
-      ...domains.map((d): [string, number] => [`${DOMAIN_NAMES[d.key] ?? d.key} controls (${d.key}) (%)`, d.percent]),
+      ...domains.map((d): [string, number] => [`${d.title} (%)`, d.percent]),
     ];
     return {
       title: 'Security readiness report',
@@ -248,7 +256,7 @@ export default function DashboardPage() {
               role="tab"
               aria-selected={f.code === code}
               className={f.code === code ? 'cmp-tab active' : 'cmp-tab'}
-              onClick={() => setCode(f.code)}
+              onClick={() => chooseFramework(f.code)}
             >
               {frameworkLabel(f)}
             </button>
@@ -304,9 +312,9 @@ export default function DashboardPage() {
       </div>
 
       <div className="dash-grid">
-        <section className="ui-card dash-panel" aria-label="Readiness by Annex A theme">
+        <section className="ui-card dash-panel" aria-label={themeTitle}>
           <div className="dash-panel-head">
-            <h3 className="dash-card-title">Readiness by Annex A theme</h3>
+            <h3 className="dash-card-title">{themeTitle}</h3>
             <Link className="dash-more" to="/compliance">
               View framework →
             </Link>
@@ -317,9 +325,7 @@ export default function DashboardPage() {
             {domains.map((d) => (
               <div key={d.key} className="dash-theme">
                 <span className="dash-theme-head">
-                  <span>
-                    {DOMAIN_NAMES[d.key] ?? d.key} controls ({d.key})
-                  </span>
+                  <span>{d.title}</span>
                   <strong>{d.percent}%</strong>
                 </span>
                 <span className="ui-progress dash-theme-bar">

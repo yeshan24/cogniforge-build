@@ -35,7 +35,7 @@ public class ControlMappingService {
                 from control_requirement cr
                 join requirements r on r.id = cr.requirement_id
                 where cr.control_id = ?
-                order by string_to_array(substring(r.clause_ref from 3), '.')::int[]
+                order by r.framework_id, r.sort_order, r.clause_ref
                 """,
                 (rs, n) -> new LinkedRequirement(rs.getLong("id"), rs.getString("clause_ref"), rs.getString("title")),
                 controlId);

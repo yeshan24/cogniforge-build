@@ -358,7 +358,47 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 0.75rem; }
 .fw-facts { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .fw-facts div { display: flex; gap: 12px; }
 .fw-facts dt { width: 130px; font-size: 12.5px; color: var(--color-text-muted); }
-.fw-facts dd { margin: 0; font-size: 13px; font-weight: 500; color: var(--color-text); }
+.fw-facts dd { margin: 0; font-size: 13px; font-weight: 500; color: var(--color-text); min-width: 0; overflow-wrap: anywhere; }
+.fw-card-head { align-items: flex-start; }
+.fw-card-head > :last-child { margin-left: auto; flex-shrink: 0; }
+.fw-card-title { min-width: 0; }
+.fw-full-name { display: block; font-size: 12.5px; color: var(--color-text-muted); line-height: 1.4; }
+.fw-card-archived { opacity: 0.75; }
+.fw-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.fw-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; }
+.fw-archive-btn { color: var(--color-danger); }
+.fw-toggle { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 13px; color: var(--color-text-muted); cursor: pointer; }
+.fw-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
+.fw-section-head .ui-section-title { margin: 0; display: inline-flex; align-items: center; gap: 10px; }
+.fw-section-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.fw-count {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.fw-note { margin: -4px 0 12px; font-size: 12.5px; color: var(--color-text-muted); }
+.fw-ref { font-weight: 600; color: var(--color-text); white-space: nowrap; }
+.fw-req { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fw-req-desc { font-size: 12px; color: var(--color-text-muted); line-height: 1.45; }
+.fw-label { font-size: 12.5px; font-weight: 500; color: var(--color-text); }
+.fw-drop { margin-bottom: 8px; min-height: 128px; }
+.fw-drop-error { margin: 0 0 8px; }
+.fw-csv-help { margin: 0; font-size: 12px; line-height: 1.55; color: var(--color-text-muted); }
+.fw-link { display: inline-flex; align-items: center; gap: 4px; color: var(--color-primary); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.fw-link:hover { text-decoration: underline; }
+.fw-modal-text { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--color-text); }
 
 /* ---------- Shell additions: nav, search, badge, bell, avatar menu ---------- */
 .shell-nav { display: flex; flex-direction: column; gap: 4px; }
@@ -376,6 +416,34 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 0.75rem; }
   white-space: nowrap;
 }
 .shell-dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+.shell-framework-badge { position: relative; cursor: pointer; }
+.shell-framework-badge:focus-within { box-shadow: 0 0 0 3px var(--color-primary-ring); }
+.shell-framework-badge select {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0 12px 0 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  field-sizing: content;
+}
+.shell-framework-badge select:focus { outline: none; }
+.shell-framework-caret {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
 .shell-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -1006,6 +1074,11 @@ body { overflow-x: clip; }
   .ui-page-header-actions > * { flex: 1 1 auto; }
   .ctl-stats, .ctl-rel-grid, .dash-top, .ctl-form-grid, .pol-review-actions { grid-template-columns: minmax(0, 1fr); }
   .fw-grid { grid-template-columns: minmax(0, 1fr); }
+  .fw-section-actions { width: 100%; }
+  .fw-section-actions > * { flex: 1 1 auto; }
+  .fw-card-actions > :first-child { flex: 1 1 100%; }
+  .fw-card-actions > .ui-btn-ghost { flex: 1 1 0; justify-content: center; }
+  .fw-facts dt { width: 110px; flex-shrink: 0; }
   .ctl-facts div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .cmp-check { padding: 12px 14px; }
   .cmp-segment { display: flex; width: 100%; }

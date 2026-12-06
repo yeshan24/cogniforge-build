@@ -6,6 +6,11 @@ import {
   complianceApi,
   frameworkLabel,
 } from "../../api/compliance";
+import {
+  chooseFramework,
+  pickFramework,
+  useChosenFramework,
+} from "../../api/frameworkChoice";
 import { downloadCsv, downloadPdf } from "../../api/exporting";
 import type { Report } from "../../api/exporting";
 import {
@@ -42,7 +47,7 @@ export default function ReportsPage() {
   const { fullName, role } = useAuth();
   const [frameworks, setFrameworks] = useState<Framework[] | null>(null);
   const [type, setType] = useState<ReportType>("READINESS");
-  const [code, setCode] = useState("");
+  const code = pickFramework(frameworks, useChosenFramework()) ?? "";
   const [period, setPeriod] = useState<PeriodKey>("30d");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [format, setFormat] = useState<Format>("PDF");
@@ -61,7 +66,6 @@ export default function ReportsPage() {
       (list) => {
         if (cancelled) return;
         setFrameworks(list);
-        setCode((current) => current || list[0]?.code || "");
       },
       (err: unknown) =>
         !cancelled &&
@@ -241,7 +245,7 @@ export default function ReportsPage() {
                 <select
                   {...props}
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  onChange={(e) => chooseFramework(e.target.value)}
                   disabled={!frameworks || type === "POLICIES"}
                 >
                   {!frameworks && <option value="">Loading...</option>}

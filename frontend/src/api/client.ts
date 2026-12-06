@@ -23,13 +23,25 @@ export interface Framework {
   code: string;
   name: string;
   version: string;
+  description: string | null;
+  /** False for the built-in, read-only frameworks (ISO27001, NIST_CSF). */
+  custom: boolean;
+  archived: boolean;
   clauseCount: number;
+  createdAt: string;
 }
 
 export interface Requirement {
   id: number;
   clauseRef: string;
   title: string;
+  description?: string | null;
+  /** The group shown on the Compliance screen: a NIST Function or a custom domain; null for ISO. */
+  domainRef?: string | null;
+  domainName?: string | null;
+  /** The finer group, e.g. a NIST Category. */
+  sectionRef?: string | null;
+  sectionName?: string | null;
 }
 
 export interface CreateUserResponse {
