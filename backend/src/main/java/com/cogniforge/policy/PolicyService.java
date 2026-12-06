@@ -50,7 +50,7 @@ public class PolicyService {
     }
 
     // Approved or published versions show as EXPIRING or EXPIRED based on the expiry date.
-    static String displayStatus(String status, LocalDate expiry, LocalDate today) {
+    public static String displayStatus(String status, LocalDate expiry, LocalDate today) {
         boolean live = "APPROVED".equals(status) || "PUBLISHED".equals(status);
         if (live && expiry != null) {
             if (expiry.isBefore(today)) {

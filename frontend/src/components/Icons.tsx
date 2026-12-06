@@ -97,6 +97,15 @@ export function ChartIcon({ size }: { size?: number }) {
   );
 }
 
+export function CalendarIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 10h18" />
+    </Icon>
+  );
+}
+
 export function SearchIcon({ size }: { size?: number }) {
   return (
     <Icon size={size}>
