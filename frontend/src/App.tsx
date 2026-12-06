@@ -30,6 +30,7 @@ import PolicyDetailPage from './pages/policies/PolicyDetailPage';
 import PolicyFormPage from './pages/policies/PolicyFormPage';
 import ProfilePage from './pages/profile/ProfilePage';
 import ReportsPage from './pages/reports/ReportsPage';
+import ActivityLogPage from './pages/users/ActivityLogPage';
 import UsersPage from './pages/users/UsersPage';
 
 // Built screens. Every other sidebar item shows ComingSoonPage until it is built.
@@ -44,6 +45,8 @@ const PAGES: Record<string, ReactElement> = {
   '/reports': <ReportsPage />,
   // Guarded by USER_ADMINS (navigation.tsx), the same rule as /api/admin/** on the server.
   '/users': <UsersPage />,
+  // Guarded by AUDIT_READERS (navigation.tsx), the same rule as GET /api/audit on the server.
+  '/activity-log': <ActivityLogPage />,
 };
 
 export default function App() {

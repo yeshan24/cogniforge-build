@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import type { Role } from '../api/client';
-import { USER_ADMINS } from '../auth/roles';
+import { AUDIT_READERS, USER_ADMINS } from '../auth/roles';
 import {
   ChartIcon,
+  ClockIcon,
   DashIcon,
   FileIcon,
   FolderCheckIcon,
@@ -59,7 +60,16 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/users',
         icon: <UsersIcon />,
         crumbs: ['Users & Access'],
+        // Same rule as /api/admin/** in SecurityConfig.
         allowedRoles: USER_ADMINS,
+      },
+      {
+        label: 'Activity Log',
+        path: '/activity-log',
+        icon: <ClockIcon />,
+        crumbs: ['Activity Log'],
+        // Same rule as GET /api/audit in AuditController.
+        allowedRoles: AUDIT_READERS,
       },
     ],
   },

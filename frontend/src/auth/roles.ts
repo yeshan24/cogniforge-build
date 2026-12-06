@@ -68,3 +68,6 @@ export function canReviewEvidence(role: Role | null): boolean {
 
 // Must match the /api/admin/** rule in SecurityConfig on the server (list, invite, activate, deactivate).
 export const USER_ADMINS: Role[] = ['IT_ADMINISTRATOR'];
+
+// Must match AuditController on the server (GET /api/audit).
+export const AUDIT_READERS: Role[] = ['IT_ADMINISTRATOR', 'SECURITY_MANAGER'];

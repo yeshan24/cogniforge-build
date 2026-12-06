@@ -1,5 +1,8 @@
 package com.cogniforge.auth;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.auth.AuthDtos.ProfileView;
 import com.cogniforge.auth.AuthDtos.SessionView;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,8 +35,11 @@ public class AccountService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final RefreshTokenStore refreshTokens;
+    private final AuditService audit;
 
-    public AccountService(UserRepository users, PasswordEncoder encoder, RefreshTokenStore refreshTokens) {
+    public AccountService(UserRepository users, PasswordEncoder encoder, RefreshTokenStore refreshTokens,
+                          AuditService audit) {
+        this.audit = audit;
         this.users = users;
         this.encoder = encoder;
         this.refreshTokens = refreshTokens;
@@ -68,6 +74,7 @@ public class AccountService {
         currentFamily(user, rawRefreshToken).ifPresentOrElse(
                 family -> refreshTokens.revokeAllForUserExcept(user.getId(), family),
                 () -> refreshTokens.revokeAllForUser(user.getId()));
+        audit.record(AuditEventType.PASSWORD_CHANGED, "user", user.getId(), "Other sessions signed out");
     }
 
     @Transactional(readOnly = true)
@@ -92,11 +99,14 @@ public class AccountService {
         if (!refreshTokens.revokeFamilyOfUser(family, user.getId())) {
             throw new ResponseStatusException(NOT_FOUND, "Session not found");
         }
+        audit.record(AuditEventType.SESSION_REVOKED, "session", family, null);
     }
 
     @Transactional
     public void logoutAll(String email) {
-        refreshTokens.revokeAllForUser(activeUser(email).getId());
+        User user = activeUser(email);
+        refreshTokens.revokeAllForUser(user.getId());
+        audit.record(AuditEventType.LOGOUT_ALL, "user", user.getId(), "All sessions signed out");
     }
 
     private Optional<UUID> currentFamily(User user, String rawRefreshToken) {

@@ -1,5 +1,9 @@
 package com.cogniforge.auth;
 
+import com.cogniforge.audit.AuditEvent;
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.auth.AuthDtos.ChangePasswordRequest;
 import com.cogniforge.auth.AuthDtos.ProfileView;
 import com.cogniforge.auth.AuthDtos.SessionView;
@@ -26,6 +30,7 @@ public class AccountController {
     private final AccountService accounts;
     private final PasswordChangeRateLimiter rateLimiter;
     private final RefreshCookie refreshCookie;
+    private final AuditService audit;
 
     @GetMapping("/me")
     public ProfileView me(Principal principal) {
@@ -50,6 +55,9 @@ public class AccountController {
             rateLimiter.succeeded(email);
         } catch (AccountService.WrongPassword e) {
             rateLimiter.failed(address, email);
+            AuditService.Actor actor = audit.currentActor();
+            audit.record(actor, AuditEventType.PASSWORD_CHANGED, "user", actor.userId(),
+                    AuditEvent.Outcome.FAILURE, "Current password incorrect");
             throw e;
         }
     }

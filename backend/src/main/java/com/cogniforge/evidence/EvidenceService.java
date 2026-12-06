@@ -1,5 +1,8 @@
 package com.cogniforge.evidence;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.common.Paging;
 import com.cogniforge.evidence.EvidenceFileStore.StoredFile;
 import org.springframework.core.io.Resource;
@@ -53,7 +56,10 @@ public class EvidenceService {
     private final JdbcTemplate jdbc;
     private final EvidenceFileStore files;
 
-    public EvidenceService(JdbcTemplate jdbc, EvidenceFileStore files) {
+    private final AuditService audit;
+
+    public EvidenceService(JdbcTemplate jdbc, EvidenceFileStore files, AuditService audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
         this.files = files;
     }
@@ -92,11 +98,13 @@ public class EvidenceService {
             }
         }
         String notes = e.notes() == null || e.notes().isBlank() ? null : e.notes().trim();
-        return jdbc.queryForObject(
+        Long id = jdbc.queryForObject(
                 "insert into evidence (control_id, title, evidence_type, collected_on, valid_until, submitted_by, " +
                 "policy_id, notes) values (?, ?, ?, ?, ?, ?, ?, ?) returning id",
                 Long.class, e.controlId(), e.title().trim(), e.evidenceType(), e.collectedOn(), e.validUntil(),
                 submittedBy, e.policyId(), notes);
+        audit.record(AuditEventType.EVIDENCE_SUBMITTED, "evidence", id, e.title());
+        return id;
     }
 
     // A reviewer approves or rejects. Approving your own evidence is refused.
@@ -117,6 +125,12 @@ public class EvidenceService {
                 "update evidence set review_status = ?, reviewed_by = ?, review_comment = ?, reviewed_at = now() " +
                 "where id = ?",
                 decision, reviewerId, comment, evidenceId);
+        audit.record(AuditEventType.EVIDENCE_REVIEWED, "evidence", evidenceId,
+                title(evidenceId) + " · " + decision.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private String title(long evidenceId) {
+        return jdbc.queryForObject("select title from evidence where id = ?", String.class, evidenceId);
     }
 
     // Attach or replace the file. A new file needs a fresh review, so the review is cleared.
@@ -139,6 +153,9 @@ public class EvidenceService {
                         "file_uploaded_at = now(), review_status = 'SUBMITTED', reviewed_by = null, " +
                         "review_comment = null, reviewed_at = null where id = ?",
                 stored.fileName(), stored.storedName(), stored.contentType(), stored.size(), evidenceId);
+        // File name and size only; the content is never part of the audit trail.
+        audit.record(AuditEventType.EVIDENCE_FILE_UPLOADED, "evidence", evidenceId,
+                title(evidenceId) + " · " + stored.fileName() + " (" + stored.size() + " bytes)");
     }
 
     public FileDownload file(long evidenceId) {
@@ -149,7 +166,9 @@ public class EvidenceService {
             throw new ResponseStatusException(NOT_FOUND, "No file attached");
         }
         String[] r = rows.get(0);
-        return new FileDownload(files.load(r[0]), r[1], r[2]);
+        FileDownload download = new FileDownload(files.load(r[0]), r[1], r[2]);
+        audit.record(AuditEventType.EVIDENCE_FILE_DOWNLOADED, "evidence", evidenceId, title(evidenceId) + " · " + r[1]);
+        return download;
     }
 
     public List<EvidenceView> forControl(long controlId) {

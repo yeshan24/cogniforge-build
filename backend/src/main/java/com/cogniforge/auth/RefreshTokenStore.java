@@ -47,11 +47,13 @@ class RefreshTokenStore {
         jdbc.update("update refresh_tokens set revoked_at = now() where family_id = ? and revoked_at is null", familyId);
     }
 
-    void revokeFamilyOf(String tokenHash) {
-        jdbc.update("""
+    /** Revokes the token's family; returns the session's user when a live session was ended. */
+    Optional<Long> revokeFamilyOf(String tokenHash) {
+        return jdbc.query("""
                 update refresh_tokens set revoked_at = now()
                  where revoked_at is null
-                   and family_id = (select family_id from refresh_tokens where token_hash = ?)""", tokenHash);
+                   and family_id = (select family_id from refresh_tokens where token_hash = ?)
+                returning user_id""", (rs, i) -> rs.getLong(1), tokenHash).stream().findFirst();
     }
 
     void revokeAllForUser(long userId) {

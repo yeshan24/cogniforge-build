@@ -1,5 +1,8 @@
 package com.cogniforge.controls;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import com.cogniforge.common.Paging;
 import com.cogniforge.controls.ControlDtos.ControlView;
 import com.cogniforge.controls.ControlDtos.CreateControlRequest;
@@ -35,7 +38,10 @@ public class ControlService {
 
     private final JdbcTemplate jdbc;
 
-    public ControlService(JdbcTemplate jdbc) {
+    private final AuditService audit;
+
+    public ControlService(JdbcTemplate jdbc, AuditService audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
     }
 
@@ -61,7 +67,9 @@ public class ControlService {
                     "values (?, ?, ?, ?, ?, ?, ?) returning id",
                     Long.class, r.code(), r.name(), r.category(), status, r.ownerId(),
                     r.description(), frequency);
-            return get(id);
+            ControlView created = get(id);
+            audit.record(AuditEventType.CONTROL_CREATED, "control", id, created.code() + " " + created.name());
+            return created;
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(CONFLICT, "A control with this code already exists");
         } catch (DataIntegrityViolationException e) {
@@ -83,7 +91,9 @@ public class ControlService {
         if (rows == 0) {
             throw new ResponseStatusException(NOT_FOUND, "Control not found");
         }
-        return get(id);
+        ControlView changed = get(id);
+        audit.record(AuditEventType.CONTROL_CHANGED, "control", id, changed.code() + " " + changed.name());
+        return changed;
     }
 
     // Suggests the next "CTL-nnn" code: one above the highest numeric CTL code in use (deleted rows count too).
@@ -113,6 +123,8 @@ public class ControlService {
         if (rows == 0) {
             throw new ResponseStatusException(NOT_FOUND, "Control not found");
         }
+        audit.record(AuditEventType.CONTROL_DELETED, "control", id,
+                jdbc.queryForObject("select code || ' ' || name from controls where id = ?", String.class, id));
     }
 
     private ControlView map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {

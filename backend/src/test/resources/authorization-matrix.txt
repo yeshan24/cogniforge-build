@@ -57,6 +57,9 @@ AUTH    POST    /api/admin/users                                         401   4
 AUTH    POST    /api/admin/users/{id}/deactivate                         401   403  403  200  403  403  403
 AUTH    POST    /api/admin/users/{id}/activate                           401   403  403  200  403  403  403
 
+# Audit trail (read-only): IT_ADMINISTRATOR and SECURITY_MANAGER (AUDIT_READERS)
+AUTH    GET     /api/audit                                               401   200  403  200  403  403  403
+
 # Frameworks and requirements: read by all; custom frameworks written by FRAMEWORK_WRITERS (SM, SO, IA)
 AUTH    GET     /api/frameworks                                          401   200  200  200  200  200  200
 AUTH    GET     /api/frameworks/{code}                                   401   200  200  200  200  200  200

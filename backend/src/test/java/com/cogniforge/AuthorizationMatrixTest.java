@@ -263,6 +263,8 @@ class AuthorizationMatrixTest {
         c.put("POST /api/auth/logout-all", r -> post("/api/auth/logout-all"));
         c.put("GET /api/users", r -> get("/api/users"));
 
+        c.put("GET /api/audit", r -> get("/api/audit").param("limit", "5"));
+
         // User administration
         c.put("GET /api/admin/users", r -> get("/api/admin/users"));
         c.put("POST /api/admin/users", r -> body(post("/api/admin/users"), Map.of(

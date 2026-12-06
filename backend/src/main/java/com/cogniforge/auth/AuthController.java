@@ -25,7 +25,12 @@ public class AuthController {
                                HttpServletResponse response) {
         // The direct client address. Behind a reverse proxy, set server.forward-headers-strategy.
         String address = http.getRemoteAddr();
-        rateLimiter.check(address, request.email());
+        try {
+            rateLimiter.check(address, request.email());
+        } catch (ResponseStatusException e) {
+            authService.recordLoginFailure(request.email(), "too many attempts");
+            throw e;
+        }
         try {
             AuthService.Session session = authService.login(request.email(), request.password());
             rateLimiter.succeeded(request.email());
@@ -34,6 +39,7 @@ public class AuthController {
         } catch (ResponseStatusException e) {
             if (e.getStatusCode() == HttpStatus.UNAUTHORIZED) {
                 rateLimiter.failed(address, request.email());
+                authService.recordLoginFailure(request.email(), "invalid credentials");
             }
             throw e;
         }

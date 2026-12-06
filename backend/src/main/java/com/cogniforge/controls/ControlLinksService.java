@@ -1,5 +1,8 @@
 package com.cogniforge.controls;
 
+import com.cogniforge.audit.AuditEventType;
+import com.cogniforge.audit.AuditService;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -28,7 +31,10 @@ public class ControlLinksService {
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
-    public ControlLinksService(JdbcTemplate jdbc) {
+    private final AuditService audit;
+
+    public ControlLinksService(JdbcTemplate jdbc, AuditService audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
     }
@@ -86,6 +92,9 @@ public class ControlLinksService {
             }
             jdbc.batchUpdate("insert into policy_control (policy_id, control_id) values (?, ?)", rows);
         }
+        audit.record(AuditEventType.MAPPING_SAVED, "control", controlId,
+                jdbc.queryForObject("select code from controls where id = ?", String.class, controlId)
+                        + " · " + ids.size() + " linked polic" + (ids.size() == 1 ? "y" : "ies"));
         return links(controlId);
     }
 
