@@ -22,6 +22,8 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.springframework.http.HttpStatus.*;
 
@@ -29,27 +31,33 @@ import static org.springframework.http.HttpStatus.*;
 public class AuthService {
 
     private static final Duration INVITE_TTL = Duration.ofHours(72);
+    static final Duration REFRESH_TTL = Duration.ofDays(7);
     private static final String GENERIC_LOGIN_ERROR = "Invalid email or password";
 
     private final UserRepository users;
     private final RoleRepository roles;
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
+    private final RefreshTokenStore refreshTokens;
     private final SecureRandom random = new SecureRandom();
     private final String dummyHash;
 
     public AuthService(UserRepository users, RoleRepository roles,
-                       PasswordEncoder encoder, JwtService jwtService) {
+                       PasswordEncoder encoder, JwtService jwtService, RefreshTokenStore refreshTokens) {
         this.users = users;
         this.roles = roles;
         this.encoder = encoder;
         this.jwtService = jwtService;
+        this.refreshTokens = refreshTokens;
         // Used when the email is unknown, so unknown and wrong-password cases take similar time.
         this.dummyHash = encoder.encode(Base64.getEncoder().encodeToString(random.generateSeed(16)));
     }
 
-    @Transactional(readOnly = true)
-    public LoginResponse login(String email, String password) {
+    /** What the controller sends back: the JSON body, and the raw refresh token for the cookie. */
+    public record Session(LoginResponse body, String refreshToken) {}
+
+    @Transactional
+    public Session login(String email, String password) {
         User user = users.findByEmailIgnoreCase(email).orElse(null);
         String hashToCheck = (user != null && user.getPasswordHash() != null)
                 ? user.getPasswordHash()
@@ -59,7 +67,47 @@ public class AuthService {
         if (user == null || user.getStatus() != UserStatus.ACTIVE || !passwordMatches) {
             throw new ResponseStatusException(UNAUTHORIZED, GENERIC_LOGIN_ERROR);
         }
-        return new LoginResponse(jwtService.issue(user), "Bearer", user.getRole().getName(), user.getFullName());
+        Instant now = Instant.now();
+        refreshTokens.deleteExpiredForUser(user.getId(), now);
+        return newSession(user, UUID.randomUUID(), now);
+    }
+
+    /**
+     * Rotates a refresh token. Empty if it is unknown, expired, revoked or already used, or the
+     * user is no longer active. A used token coming back revokes its whole family. Failures return
+     * empty rather than throw, so those revocations are committed.
+     */
+    @Transactional
+    public Optional<Session> refresh(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) return Optional.empty();
+        String hash = sha256(rawToken);
+        Instant now = Instant.now();
+        Optional<RefreshTokenStore.Claimed> claimed = refreshTokens.claim(hash, now);
+        if (claimed.isEmpty()) {
+            refreshTokens.familyOfUsedToken(hash).ifPresent(refreshTokens::revokeFamily);
+            return Optional.empty();
+        }
+        User user = users.findById(claimed.get().userId()).orElse(null);
+        if (user == null || user.getStatus() != UserStatus.ACTIVE) {
+            refreshTokens.revokeFamily(claimed.get().familyId());
+            return Optional.empty();
+        }
+        return Optional.of(newSession(user, claimed.get().familyId(), now));
+    }
+
+    /** Revokes the token's family. Unknown or empty tokens are ignored. */
+    @Transactional
+    public void logout(String rawToken) {
+        if (rawToken != null && !rawToken.isBlank()) {
+            refreshTokens.revokeFamilyOf(sha256(rawToken));
+        }
+    }
+
+    private Session newSession(User user, UUID familyId, Instant now) {
+        String refreshToken = newToken();
+        refreshTokens.insert(user.getId(), familyId, sha256(refreshToken), now.plus(REFRESH_TTL));
+        LoginResponse body = new LoginResponse(jwtService.issue(user), "Bearer", user.getRole().getName(), user.getFullName());
+        return new Session(body, refreshToken);
     }
 
     @Transactional
@@ -121,6 +169,7 @@ public class AuthService {
         user.setStatus(UserStatus.DISABLED);
         user.setInvitationTokenHash(null);   // an open invitation stops working too
         user.setInvitationExpiresAt(null);
+        refreshTokens.revokeAllForUser(user.getId());   // signed-in sessions end at the next refresh
         return AdminUserView.of(user);
     }
 

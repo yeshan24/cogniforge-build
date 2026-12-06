@@ -1,5 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// Inter is bundled with the app (OFL-1.1), so no font is fetched from a third party.
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
 import './styles/tokens.css'
 import './index.css'
 import App from './App.tsx'
