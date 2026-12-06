@@ -31,6 +31,7 @@ public class LoginRateLimiter {
     private final int maxPerAddress;
     private final Duration window;
     private final Clock clock;
+    private final String message;
     private final Map<String, Deque<Instant>> failures = new ConcurrentHashMap<>();
 
     @Autowired
@@ -41,17 +42,23 @@ public class LoginRateLimiter {
     }
 
     LoginRateLimiter(int maxPerAccount, int maxPerAddress, Duration window, Clock clock) {
+        this(maxPerAccount, maxPerAddress, window, clock, "Too many sign-in attempts. Try again later.");
+    }
+
+    /** The same limiter with another 429 message, e.g. for password changes. */
+    LoginRateLimiter(int maxPerAccount, int maxPerAddress, Duration window, Clock clock, String message) {
         this.maxPerAccount = maxPerAccount;
         this.maxPerAddress = maxPerAddress;
         this.window = window;
         this.clock = clock;
+        this.message = message;
     }
 
     /** Throws 429 if this account or address has too many recent failures. */
     public void check(String address, String email) {
         long wait = Math.max(waitSeconds(accountKey(email), maxPerAccount), waitSeconds(addressKey(address), maxPerAddress));
         if (wait > 0) {
-            throw new TooManyAttempts(wait);
+            throw new TooManyAttempts(wait, message);
         }
     }
 
@@ -111,8 +118,8 @@ public class LoginRateLimiter {
     static final class TooManyAttempts extends ResponseStatusException {
         private final long retryAfterSeconds;
 
-        TooManyAttempts(long retryAfterSeconds) {
-            super(HttpStatus.TOO_MANY_REQUESTS, "Too many sign-in attempts. Try again later.");
+        TooManyAttempts(long retryAfterSeconds, String message) {
+            super(HttpStatus.TOO_MANY_REQUESTS, message);
             this.retryAfterSeconds = retryAfterSeconds;
         }
 

@@ -9,7 +9,7 @@ import { usePageTitle } from '../components/usePageTitle';
 const CHAIN = ['Requirement', 'Control', 'Evidence', 'Action'];
 
 export default function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, signedOutByServer } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -85,6 +85,12 @@ export default function LoginPage() {
           {error && (
             <div className="login-error" role="alert">
               {error}
+            </div>
+          )}
+          {!error && signedOutByServer && (
+            <div className="login-notice" role="status">
+              You were signed out. Your session ended or was signed out from another device. Sign in again to
+              continue.
             </div>
           )}
 

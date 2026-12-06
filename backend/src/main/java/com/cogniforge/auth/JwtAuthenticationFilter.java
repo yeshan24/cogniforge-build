@@ -15,13 +15,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER = "Bearer ";
     private final JwtService jwtService;
-    private final UserRepository users;
+    private final AccessTokenLookup lookup;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -30,22 +31,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(BEARER)) {
             try {
                 Claims claims = jwtService.parse(header.substring(BEARER.length()));
-                // A deactivated user loses access at once, and a role change applies at once:
-                // status and role come from the database, not from the token.
-                User user = users.findByEmailIgnoreCase(claims.getSubject())
-                        .filter(u -> u.getStatus() == UserStatus.ACTIVE)
-                        .orElse(null);
-                if (user == null) {
+                // A deactivated user, a role change and a revoked session (sign-out, sign out
+                // everywhere, password change, deactivation) apply at once: one query checks all three.
+                // Tokens issued without a session id are accepted until they expire.
+                String sid = claims.get(JwtService.SESSION_CLAIM, String.class);
+                UUID sessionId = sid == null ? null : UUID.fromString(sid);
+                var principal = lookup.find(claims.getSubject(), sessionId).orElse(null);
+                if (principal == null) {
                     SecurityContextHolder.clearContext();
                 } else {
                     var auth = new UsernamePasswordAuthenticationToken(
-                            user.getEmail(),
+                            principal.email(),
                             null,
-                            List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().getName())));
+                            List.of(new SimpleGrantedAuthority("ROLE_" + principal.role())));
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 }
             } catch (JwtException | IllegalArgumentException e) {
-                // Invalid token: stay anonymous. The security chain returns 401 if the endpoint needs auth.
+                // Invalid token or session id: stay anonymous. The security chain returns 401 if the endpoint needs auth.
                 SecurityContextHolder.clearContext();
             }
         }

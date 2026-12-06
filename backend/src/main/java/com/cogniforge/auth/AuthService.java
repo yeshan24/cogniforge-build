@@ -106,7 +106,7 @@ public class AuthService {
     private Session newSession(User user, UUID familyId, Instant now) {
         String refreshToken = newToken();
         refreshTokens.insert(user.getId(), familyId, sha256(refreshToken), now.plus(REFRESH_TTL));
-        LoginResponse body = new LoginResponse(jwtService.issue(user), "Bearer", user.getRole().getName(), user.getFullName());
+        LoginResponse body = new LoginResponse(jwtService.issue(user, familyId), "Bearer", user.getRole().getName(), user.getFullName());
         return new Session(body, refreshToken);
     }
 
@@ -192,7 +192,7 @@ public class AuthService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private static String sha256(String value) {
+    static String sha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(value.getBytes(StandardCharsets.UTF_8));

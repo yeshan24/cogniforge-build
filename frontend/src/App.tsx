@@ -28,6 +28,7 @@ import ApprovalQueuePage from './pages/policies/ApprovalQueuePage';
 import PoliciesPage from './pages/policies/PoliciesPage';
 import PolicyDetailPage from './pages/policies/PolicyDetailPage';
 import PolicyFormPage from './pages/policies/PolicyFormPage';
+import ProfilePage from './pages/profile/ProfilePage';
 import ReportsPage from './pages/reports/ReportsPage';
 import UsersPage from './pages/users/UsersPage';
 
@@ -63,6 +64,7 @@ export default function App() {
                 </Route>
               ))}
               <Route path="/frameworks" element={<FrameworksPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
               {/* Reads are open to every role; result recording is checked again by the server. */}
               <Route path="/compliance/gaps" element={<GapsRegisterPage />} />
               <Route path="/compliance/assessments/:id" element={<AssessmentChecklistPage />} />

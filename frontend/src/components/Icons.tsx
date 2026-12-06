@@ -235,3 +235,48 @@ export function MenuIcon({ size }: { size?: number }) {
     </Icon>
   );
 }
+
+export function UserIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </Icon>
+  );
+}
+
+export function LogOutIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5M21 12H9" />
+    </Icon>
+  );
+}
+
+export function DeviceIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <rect x="6" y="2" width="12" height="20" rx="2" />
+      <path d="M11 18h2" />
+    </Icon>
+  );
+}
+
+export function ChevronDownIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M6 9l6 6 6-6" />
+    </Icon>
+  );
+}
+
+export function RefreshIcon({ size }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+      <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+      <path d="M21 3v5h-5M3 21v-5h5" />
+    </Icon>
+  );
+}

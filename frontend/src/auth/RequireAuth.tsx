@@ -7,11 +7,11 @@ interface RequireAuthProps {
 }
 
 export default function RequireAuth({ allowedRoles }: RequireAuthProps) {
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, signedOutByServer } = useAuth();
   const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/login" replace state={{ from: location.pathname, signedOut: signedOutByServer }} />;
   }
 
   if (allowedRoles && (role === null || !allowedRoles.includes(role))) {
