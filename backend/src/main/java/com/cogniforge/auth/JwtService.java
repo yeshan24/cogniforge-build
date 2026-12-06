@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -28,9 +29,26 @@ public class JwtService {
         this.ttl = ttl;
     }
 
+    /** The claim that names the session (refresh token family) an access token belongs to. */
+    public static final String SESSION_CLAIM = "sid";
+
+    /** A token tied to a session: revoking the session rejects it at once. */
+    public String issue(User user, UUID sessionId) {
+        return build(user, sessionId);
+    }
+
+    /** A token without a session, accepted until it expires. Kept for tests and older tokens. */
     public String issue(User user) {
+        return build(user, null);
+    }
+
+    private String build(User user, UUID sessionId) {
         Instant now = Instant.now();
-        return Jwts.builder()
+        var builder = Jwts.builder();
+        if (sessionId != null) {
+            builder.claim(SESSION_CLAIM, sessionId.toString());
+        }
+        return builder
                 .subject(user.getEmail())
                 .claim("role", user.getRole().getName())
                 .issuedAt(Date.from(now))

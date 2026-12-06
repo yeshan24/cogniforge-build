@@ -1,62 +1,43 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { frameworkLabel } from '../api/compliance';
 import { chooseFramework, pickFramework, useActiveFrameworks, useChosenFramework } from '../api/frameworkChoice';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS } from '../auth/roles';
-import { CloseIcon, MenuIcon, ShieldIcon } from './Icons';
+import { ChevronDownIcon, CloseIcon, LogOutIcon, MenuIcon, ShieldIcon, UserIcon } from './Icons';
+import MenuButton from './MenuButton';
+import { initials } from './initials';
 import { NAV_SECTIONS, canSee, crumbsFor, isActive } from './navigation';
 import { usePageTitle } from './usePageTitle';
-
-function initials(text: string): string {
-  return text
-    .split(/[\s_]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('')
-    .slice(0, 2);
-}
 
 export default function Layout() {
   const { role, fullName, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const crumbs = crumbsFor(location.pathname);
   const { frameworks } = useActiveFrameworks();
   const chosen = useChosenFramework();
   const current = pickFramework(frameworks, chosen);
+  const currentFramework = frameworks?.find((f) => f.code === current);
   usePageTitle(crumbs[crumbs.length - 1]);
 
-  // Close the drawer and the account menu when the page changes.
+  // Close the drawer when the page changes.
   const [lastPath, setLastPath] = useState(location.pathname);
   if (lastPath !== location.pathname) {
     setLastPath(location.pathname);
     setNavOpen(false);
-    setMenuOpen(false);
   }
 
-  // Escape closes whichever is open; a click outside closes the account menu.
+  // Escape closes the drawer. The topbar menus handle their own keys.
   useEffect(() => {
-    if (!menuOpen && !navOpen) return;
+    if (!navOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-        setNavOpen(false);
-      }
-    }
-    function onPointer(event: PointerEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
+      if (event.key === 'Escape') setNavOpen(false);
     }
     document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [menuOpen, navOpen]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [navOpen]);
 
   function handleSignOut() {
     logout();
@@ -156,48 +137,59 @@ export default function Layout() {
           </nav>
           <span className="shell-grow" />
 
-          {frameworks && frameworks.length > 0 && current && (
-            <label className="shell-framework-badge">
+          {frameworks && frameworks.length > 0 && current && currentFramework && (
+            <MenuButton
+              label={`Framework: ${frameworkLabel(currentFramework)}. Change framework`}
+              menuLabel="Frameworks"
+              triggerClassName="shell-framework-badge"
+              menuClassName="shell-framework-menu"
+              items={frameworks.map((f) => ({
+                key: f.code,
+                label: frameworkLabel(f),
+                detail: f.custom ? 'Custom framework' : undefined,
+                checked: f.code === current,
+                onSelect: () => chooseFramework(f.code),
+              }))}
+            >
               <span className="shell-dot" aria-hidden="true" />
-              <select
-                aria-label="Framework"
-                value={current}
-                onChange={(event) => chooseFramework(event.target.value)}
-              >
-                {frameworks.map((f) => (
-                  <option key={f.code} value={f.code}>
-                    {frameworkLabel(f)}
-                  </option>
-                ))}
-              </select>
-              <span className="shell-framework-caret" aria-hidden="true" />
-            </label>
+              <span className="shell-framework-name">{frameworkLabel(currentFramework)}</span>
+              <ChevronDownIcon size={14} />
+            </MenuButton>
           )}
 
           {role && (
-            <div className="shell-menu" ref={menuRef}>
-              <button
-                type="button"
-                className="shell-avatar shell-avatar-btn"
-                aria-label={`Account: ${displayName}, ${ROLE_LABELS[role]}`}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((open) => !open)}
-              >
-                {initials(displayName)}
-              </button>
-              {menuOpen && (
-                <div className="shell-menu-pop" role="menu">
-                  <p className="shell-menu-role">
-                    {fullName && <strong>{fullName}</strong>}
-                    {ROLE_LABELS[role]}
-                  </p>
-                  <button type="button" role="menuitem" className="shell-menu-item" onClick={handleSignOut}>
-                    Sign out
-                  </button>
-                </div>
-              )}
-            </div>
+            <MenuButton
+              label={`Account menu for ${displayName}, ${ROLE_LABELS[role]}`}
+              menuLabel="Account"
+              triggerClassName="shell-avatar shell-avatar-btn"
+              menuClassName="shell-account-menu"
+              header={
+                <span className="shell-account-head">
+                  <span className="shell-avatar" aria-hidden="true">{initials(displayName)}</span>
+                  <span className="shell-account-text">
+                    <strong>{displayName}</strong>
+                    <span>{ROLE_LABELS[role]}</span>
+                  </span>
+                </span>
+              }
+              items={[
+                {
+                  key: 'profile',
+                  label: 'Profile & Settings',
+                  icon: <UserIcon size={16} />,
+                  onSelect: () => navigate('/profile'),
+                },
+                {
+                  key: 'signout',
+                  label: 'Sign out',
+                  icon: <LogOutIcon size={16} />,
+                  danger: true,
+                  onSelect: handleSignOut,
+                },
+              ]}
+            >
+              {initials(displayName)}
+            </MenuButton>
           )}
         </header>
         <main className="shell-content" id="main-content" tabIndex={-1}>

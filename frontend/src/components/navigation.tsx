@@ -74,6 +74,7 @@ const EXTRA_CRUMBS: Record<string, string[]> = {
   '/policies/new': ['Policies & Docs', 'Upload'],
   '/policies/approvals': ['Policies & Docs', 'Approvals'],
   '/evidence/new': ['Evidence', 'Upload'],
+  '/profile': ['Profile & Settings'],
 };
 
 // Sub-pages with an id in the path.

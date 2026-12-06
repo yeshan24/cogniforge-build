@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, apiFetch } from '../api/client';
+import { MIN_PASSWORD_LENGTH } from '../auth/password';
 import { usePageTitle } from '../components/usePageTitle';
-
-const MIN_PASSWORD_LENGTH = 12;
 
 export default function ActivatePage() {
   // The token is in the fragment (#token=...), so it is never sent to a server, logged or put in a Referer.
