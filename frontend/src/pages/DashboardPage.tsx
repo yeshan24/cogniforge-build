@@ -20,6 +20,7 @@ import Button from '../components/Button';
 import ExportButtons from '../components/ExportButtons';
 import { ClockIcon, FileIcon, LayersIcon, PlusIcon, ShieldIcon, WarningIcon } from '../components/Icons';
 import PageHeader from '../components/PageHeader';
+import ReadinessRing from '../components/ReadinessRing';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import type { StatusTone } from '../components/StatusBadge';
@@ -389,30 +390,5 @@ export default function DashboardPage() {
         </section>
       </div>
     </>
-  );
-}
-
-function ReadinessRing({ percent }: { percent: number | null }) {
-  const radius = 80;
-  const circumference = 2 * Math.PI * radius;
-  const value = Math.max(0, Math.min(100, percent ?? 0));
-  return (
-    <div className="dash-ring" role="img" aria-label={percent === null ? 'Readiness loading' : `Readiness ${value}%`}>
-      <svg viewBox="0 0 200 200" width="176" height="176" aria-hidden="true">
-        <circle className="dash-ring-track" cx="100" cy="100" r={radius} />
-        <circle
-          className="dash-ring-value"
-          cx="100"
-          cy="100"
-          r={radius}
-          strokeDasharray={`${(value / 100) * circumference} ${circumference}`}
-          transform="rotate(-90 100 100)"
-        />
-      </svg>
-      <span className="dash-ring-label">
-        <strong>{percent === null ? '–' : `${value}%`}</strong>
-        <span>readiness</span>
-      </span>
-    </div>
   );
 }

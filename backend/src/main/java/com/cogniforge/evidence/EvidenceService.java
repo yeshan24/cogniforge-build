@@ -59,7 +59,7 @@ public class EvidenceService {
     }
 
     // Approved evidence shows as EXPIRING or EXPIRED based on its valid-until date.
-    static String displayStatus(String reviewStatus, LocalDate validUntil, LocalDate today) {
+    public static String displayStatus(String reviewStatus, LocalDate validUntil, LocalDate today) {
         if ("APPROVED".equals(reviewStatus)) {
             if (validUntil.isBefore(today)) {
                 return "EXPIRED";
